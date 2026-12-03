@@ -48,14 +48,19 @@ SCREENS = {
 def get_db():
     try:
         from snowflake.snowpark.context import get_active_session
-        return SnowparkDb(get_active_session())
+        session = get_active_session()
     except Exception:
-        return SnowflakeConnectorDb.connect(
-            account=os.environ["SNOWFLAKE_ACCOUNT"], user=os.environ["SNOWFLAKE_USER"],
-            authenticator=os.environ.get("SNOWFLAKE_AUTHENTICATOR", "externalbrowser"),
-            role=os.environ.get("SNOWFLAKE_ROLE", "CLAUDE_ROLE"),
-            warehouse=os.environ.get("SNOWFLAKE_WAREHOUSE", "P01_TRANSFORM_WH"),
-            database="P01_NORDWERK", schema="APP")
+        session = None
+    if session is not None:                                  # Streamlit in Snowflake
+        db = SnowparkDb(session)
+        db.execute("use schema P01_NORDWERK.APP")            # resolve APP.* inside the project database
+        return db
+    return SnowflakeConnectorDb.connect(                     # local run
+        account=os.environ["SNOWFLAKE_ACCOUNT"], user=os.environ["SNOWFLAKE_USER"],
+        authenticator=os.environ.get("SNOWFLAKE_AUTHENTICATOR", "externalbrowser"),
+        role=os.environ.get("SNOWFLAKE_ROLE", "CLAUDE_ROLE"),
+        warehouse=os.environ.get("SNOWFLAKE_WAREHOUSE", "P01_TRANSFORM_WH"),
+        database="P01_NORDWERK", schema="APP")
 
 
 def frame(rows) -> pd.DataFrame:
