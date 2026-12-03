@@ -12,7 +12,7 @@ S3 (raw files) -> Snowflake P01_NORDWERK.RAW -> STG -> intermediate -> marts (db
 |---|---|---|
 | Raw | `P01_NORDWERK.RAW`, 38 base tables, 5,636,956 rows | Loaded |
 | Staging (legacy) | `P01_NORDWERK.STG`, 38 hand-made views | Present; replaced by dbt staging |
-| dbt staging | `dbt/models/staging`, 38 typed models + 235 tests | Compiles; parity check vs STG pending; not yet built (needs CREATE SCHEMA, see below) |
+| dbt staging | `dbt/models/staging`, 38 typed models + 235 tests | Compiles; output identical to STG (38/38 models, 5,636,956 rows, row-hash match); not yet built (needs CREATE SCHEMA, see below) |
 | Intermediate and marts | not started | Planned |
 | Dashboards | not started | Planned |
 
@@ -37,7 +37,7 @@ One model per raw table, `stg_<table>`, materialized as views in `<target schema
 
 What each model does:
 
-- **Types** every column from text: `stg_text` (trim, empty string to NULL), `stg_number(col, scale)` (`TRY_TO_NUMBER(.., 38, scale)`), `stg_date` (`TRY_TO_DATE`). Raw columns are lowercase quoted names (`"run_id"`); the macros quote them, outputs are plain snake_case. Checked against the full extract: none of the 364 casts drops or rounds a value.
+- **Types** every column from text: `stg_text` (trim, empty string to NULL), `stg_number(col, scale)` (`TRY_TO_NUMBER(.., 38, scale)`), `stg_date` (`TRY_TO_DATE`). Raw columns are lowercase quoted names (`"run_id"`); the macros quote them, outputs are plain snake_case. One rename: PLANNER_DECISION `trigger` (a Snowflake reserved word) becomes `decision_trigger`. Checked against the full extract: none of the 364 casts drops or rounds a value.
 - **Adds lineage and flags**: `_src_run_id` (scenario folder the row came from), `_row_hash`, `_is_exact_duplicate`, `_is_parent_copy`, plus `_dq_*` flags on 8 tables (negative quantities, missing amounts, invalid times, date sequence, zero quantities, duplicate customers and invoice docs). Rows are flagged, never dropped.
 - **Tests** (235): one unique key per model per scenario folder, not-null keys, `run_id` must exist in `stg_runs`, and every `_dq_*` / duplicate flag as a warning so `dbt build` reports the counts.
 

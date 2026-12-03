@@ -16,7 +16,7 @@ typed as (
         {{ stg_number('po_item', 0) }}             as po_item,
         {{ stg_text('sku_id') }}                   as sku_id,
         {{ stg_text('supplier_id') }}              as supplier_id,
-        {{ stg_text('trigger') }}                  as "TRIGGER",
+        {{ stg_text('trigger') }}                  as decision_trigger,  -- raw "trigger" is a reserved word
         {{ stg_number('days_overdue', 0) }}        as days_overdue,
         {{ stg_number('blocked_prod_orders', 0) }} as blocked_prod_orders,
         {{ stg_text('decision') }}                 as decision,
@@ -35,7 +35,7 @@ hashed as (
     select
         *,
         {{ src_run_id() }} as _src_run_id,
-        hash(run_id, decision_id, decided_on, user_id, decision_type, po_id, po_item, sku_id, supplier_id, "TRIGGER", days_overdue, blocked_prod_orders, decision, reason, freight_cost_eur, new_expected_date, change_id) as _row_hash
+        hash(run_id, decision_id, decided_on, user_id, decision_type, po_id, po_item, sku_id, supplier_id, decision_trigger, days_overdue, blocked_prod_orders, decision, reason, freight_cost_eur, new_expected_date, change_id) as _row_hash
     from typed
 
 )
