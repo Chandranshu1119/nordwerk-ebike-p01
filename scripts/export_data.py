@@ -2,11 +2,12 @@
 """Export P01_NORDWERK.RAW from Snowflake: samples for the repo, full gzipped CSVs for a GitHub Release.
 
 Setup:  pip install snowflake-connector-python
-Env:    SNOWFLAKE_ACCOUNT, SNOWFLAKE_USER (browser SSO login, no password stored)
-        optional: SNOWFLAKE_ROLE (default CLAUDE_ROLE), SNOWFLAKE_WAREHOUSE
-Usage:  python scripts/export_data.py samples | full | release
+Env:    SNOWFLAKE_ACCOUNT, SNOWFLAKE_USER (browser SSO by default, no password stored)
+        optional: SNOWFLAKE_ROLE (default CLAUDE_ROLE), SNOWFLAKE_WAREHOUSE,
+                  SNOWFLAKE_AUTHENTICATOR=snowflake for password login (prompted, not stored)
+Usage:  python scripts/export_data.py samples | full | release   (or several: samples full)
 """
-import csv, gzip, os, subprocess, sys, zipfile
+import csv, getpass, gzip, os, subprocess, sys, zipfile
 from pathlib import Path
 import snowflake.connector
 
@@ -15,11 +16,17 @@ DB, SCHEMA = "P01_NORDWERK", "RAW"
 
 
 def connect():
+    auth = os.environ.get("SNOWFLAKE_AUTHENTICATOR", "externalbrowser")
+    pwd = os.environ.get("SNOWFLAKE_PASSWORD")
+    if auth == "snowflake" and not pwd:
+        pwd = getpass.getpass("Snowflake password: ")
     return snowflake.connector.connect(
         account=os.environ["SNOWFLAKE_ACCOUNT"],
         user=os.environ["SNOWFLAKE_USER"],
-        authenticator="externalbrowser",
-        role=os.environ.get("SNOWFLAKE_ROLE", "CLAUDE_ROLE"),
+        authenticator=auth,
+        password=pwd,
+        client_store_temporary_credential=True,
+        role=os.environ.get("SNOWFLAKE_ROLE", "CLAUDE_ROLE") or None,
         warehouse=os.environ.get("SNOWFLAKE_WAREHOUSE"),
         database=DB,
         schema=SCHEMA,
@@ -46,7 +53,15 @@ def dump(cur, query, path, gz=False):
             w.writerows(rows)
 
 
-def main(mode):
+def main(modes):
+    if not modes or any(m not in ("samples", "full", "release") for m in modes):
+        sys.exit(__doc__)
+    conn = connect() if any(m != "release" for m in modes) else None
+    for mode in modes:
+        run(mode, conn)
+
+
+def run(mode, conn):
     if mode == "release":
         zpath = ROOT / "data" / "p01_raw_full.zip"
         subprocess.run(["gh", "release", "create", "data-v1", str(zpath),
@@ -54,9 +69,6 @@ def main(mode):
                         "--notes", "Synthetic SAP-style data for Nordwerk e-bikes (P01): 38 tables as gzipped CSV. No real data."],
                        check=True, cwd=ROOT)
         return
-    if mode not in ("samples", "full"):
-        sys.exit(__doc__)
-    conn = connect()
     cur = conn.cursor()
     out = ROOT / "data" / ("samples" if mode == "samples" else "full")
     out.mkdir(parents=True, exist_ok=True)
@@ -73,4 +85,4 @@ def main(mode):
 
 
 if __name__ == "__main__":
-    main(sys.argv[1] if len(sys.argv) > 1 else "")
+    main(sys.argv[1:])

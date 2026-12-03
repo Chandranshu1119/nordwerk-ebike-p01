@@ -41,14 +41,16 @@ cd dbt && dbt build
 
 Models are created in `DBT_DEV_STG` (target schema + `_stg`), so the existing `STG` views are not touched.
 
-## Data files
+## Data
 
-The full tables stay in Snowflake. This repo holds small samples and a script to export everything:
+All data is synthetic (no real company, customer or personal data).
+
+- **Samples** (in this repo): `data/samples/` holds the first 100 rows of each of the 38 `P01_NORDWERK.RAW` tables as CSV (ordered by the first column), to browse the schema.
+- **Full data** (GitHub Release): [`data-v1`](https://github.com/Chandranshu1119/nordwerk-ebike-p01/releases/tag/data-v1) has `p01_raw_full.zip` (about 50 MB, 38 gzipped CSVs, 5,636,956 rows).
 
 ```bash
-pip install snowflake-connector-python
-export SNOWFLAKE_ACCOUNT=...  SNOWFLAKE_USER=...
-python scripts/export_data.py samples   # ~100 rows per table into data/samples/
-python scripts/export_data.py full      # gzipped CSVs + data/p01_raw_full.zip
-python scripts/export_data.py release   # publishes the zip as a GitHub Release (public)
+gh release download data-v1 --repo Chandranshu1119/nordwerk-ebike-p01 --pattern 'p01_raw_full.zip'
+unzip p01_raw_full.zip -d data/full   # data/full/ and *.zip are gitignored
 ```
+
+Regenerate with `python scripts/export_data.py samples full` (needs `snowflake-connector-python` and SELECT on `P01_NORDWERK.RAW`; set `SNOWFLAKE_ACCOUNT`, `SNOWFLAKE_USER`, and `SNOWFLAKE_AUTHENTICATOR=snowflake` for a password prompt).

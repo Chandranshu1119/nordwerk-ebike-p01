@@ -1,0 +1,8 @@
+"work_center_id","name","n_machines","minutes_per_machine_day","_SRC_FILE","_LOADED_AT"
+"ASSY","Final assembly","4","900","raw/master/CRHD.csv","2026-11-28 08:28:49.362 -0800"
+"BATT","Battery pack line","3","900","raw/master/CRHD.csv","2026-11-28 08:28:49.362 -0800"
+"PAINT","Paint line","2","900","raw/master/CRHD.csv","2026-11-28 08:28:49.362 -0800"
+"SUB","Sub-assembly","3","900","raw/master/CRHD.csv","2026-11-28 08:28:49.362 -0800"
+"TEST","Test bench","2","900","raw/master/CRHD.csv","2026-11-28 08:28:49.362 -0800"
+"WELD","Frame welding","5","900","raw/master/CRHD.csv","2026-11-28 08:28:49.362 -0800"
+"WHEEL","Wheel building","4","900","raw/master/CRHD.csv","2026-11-28 08:28:49.362 -0800"
