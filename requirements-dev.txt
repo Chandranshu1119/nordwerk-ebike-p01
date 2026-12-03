@@ -1,0 +1,5 @@
+# Tests for the order simulator (run on DuckDB, no Snowflake needed)
+pytest>=8
+duckdb>=1.1
+pandas>=2
+streamlit>=1.40
