@@ -14,7 +14,7 @@ S3 (raw files) -> Snowflake RAW -> dbt: staging -> intermediate -> marts -> Powe
 | Staging (legacy) | `P01_NORDWERK.STG`, 38 hand-made views | Present; replaced by dbt staging |
 | dbt staging | `dbt/models/staging`, 38 typed models + 273 tests (incl. RAW = staging row counts) | Generated from `metadata/pipeline.yml`; built in dev; `dbt build`: 264 pass, 9 warn (the known data-quality flags), 0 errors; output identical to STG (38/38 models, 5,636,956 rows, row-hash match) |
 | Intermediate | `dbt/models/intermediate`, 25 views + 2 seeds (reference data) | Business logic for every RAW table; unit-tested rules |
-| Marts | `dbt/models/marts`, 27 tables with enforced contracts (521 typed, documented columns) | 17 marts validated in Snowflake (72/72 reconciliation checks, KPIs match an independent recalculation); 10 new marts need the next build |
+| Marts | `dbt/models/marts`, 27 tables with enforced contracts (521 typed, documented columns) | Built: `dbt build` 497 checks, 487 pass, 10 known warnings, 0 errors; 72/72 reconciliation checks; scenario KPIs match an independent recalculation |
 | Lineage and docs | [`docs/lineage.md`](docs/lineage.md), [`docs/data_dictionary.md`](docs/data_dictionary.md), [`docs/data_validation.md`](docs/data_validation.md) | Generated from the dbt manifest; checked in CI |
 | Environments | dev / ci / prod targets, GitHub Actions, `ops/snowflake` | Code ready; prod needs the one-time Snowflake setup below |
 | Dashboards | not started | Planned |

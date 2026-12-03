@@ -111,7 +111,7 @@ These checks now run on every build as tests (section 3), so the result is not a
 
 ### Expected values for the new KPIs (independent DuckDB calculation)
 
-Comparison window 2025-11 to 2026-10. Check `mart_scenario_comparison` against these after the next build.
+Comparison window 2025-11 to 2026-10. **Confirmed:** the built `mart_scenario_comparison` matches all 27 values, and OTIF and margin vs BASE are unchanged by the new models.
 
 | Scenario | Forecast accuracy (finished goods, 1 - WAPE) | Avg supplier days to pay | Returned qty |
 |---|---|---|---|
@@ -136,7 +136,25 @@ Comparison window 2025-11 to 2026-10. Check `mart_scenario_comparison` against t
 | Marts had no fixed interface | A column change could silently break BI | Enforced contracts on all 27 marts (521 columns, typed and documented) |
 | Raw load (load_raw) relied on Snowflake load history | Re-run would have duplicated RAW (not loaded by COPY) | File-level idempotent load (fixed in the previous review) |
 
-## 4. Controls now in place
+## 4. Build result
+
+`dbt build` (dev, 2026-12-03): 90 models, 2 seeds, 403 data tests, 2 unit tests. 487 pass, 10 warnings, 0 errors.
+The warnings are the known source data-quality items, reported with counts:
+
+| Test | Rows |
+|---|---|
+| LIPS delivered before goods issue | 293 |
+| CUSTOMER_PAYMENT missing amount | 202 |
+| AFRU negative values | 168 |
+| VBRK due before billing | 168 |
+| LIKP invalid time | 135 |
+| PO lines with supplier S99 (not in the supplier master), all scenarios | 109 |
+| MSEG zero quantity | 92 |
+| RBKP duplicate invoice document | 37 |
+| RBKP exact duplicate rows (removed downstream) | 37 |
+| KNA1 duplicate customers | 3 |
+
+## 5. Controls now in place
 
 | Control | Where | Runs |
 |---|---|---|
