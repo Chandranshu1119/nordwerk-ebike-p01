@@ -36,6 +36,7 @@ The simulation date starts one day after the last BASE snapshot (2026-11-01). Do
 | `simulator/service.py` | Transactions (create order, delivery, goods issue/receipt, cancel, log) |
 | `simulator/db.py` | Adapters: Snowpark (Streamlit in Snowflake), Snowflake connector, DuckDB (tests) |
 | `app/streamlit_app.py` | The screens |
+| `app/snowsight_bundle.py` | Generated single-file version for pasting into Snowsight |
 | `tests/simulator/` | 31 tests: rules, transactions on DuckDB (same DDL as Snowflake), headless UI |
 
 ## Run it
@@ -44,6 +45,7 @@ The simulation date starts one day after the last BASE snapshot (2026-11-01). Do
 2. In Snowflake (Streamlit in Snowflake), from the repo root: `snow streamlit deploy --replace` (uses `snowflake.yml`).
    Locally instead: `pip install -r requirements-dev.txt snowflake-connector-python`, then
    `SNOWFLAKE_ACCOUNT=... SNOWFLAKE_USER=... streamlit run app/streamlit_app.py` (browser sign-in).
+   Without the CLI: Snowsight -> Streamlit -> + Streamlit App, then paste `app/snowsight_bundle.py` (the whole app in one file; regenerate with `python scripts/bundle_streamlit.py > app/snowsight_bundle.py`, a test fails if it is stale).
 3. Tests, no Snowflake needed: `python -m pytest`.
 
 ## Known limits
