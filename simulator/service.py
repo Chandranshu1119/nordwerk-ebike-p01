@@ -15,7 +15,7 @@ from typing import Iterable
 
 from . import rules
 
-SCHEMA = "APP"
+SCHEMA = "P01_NORDWERK.APP"   # fully qualified: a Streamlit session starts in the user's own database
 
 
 def _d(value) -> date:

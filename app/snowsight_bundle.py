@@ -197,7 +197,7 @@ from datetime import date, datetime, timedelta, timezone
 from decimal import Decimal
 from typing import Iterable
 from . import rules
-SCHEMA = 'APP'
+SCHEMA = 'P01_NORDWERK.APP'
 
 def _d(value) -> date:
     return value if isinstance(value, date) and (not isinstance(value, datetime)) else value.date() if isinstance(value, datetime) else date.fromisoformat(str(value))
@@ -418,9 +418,7 @@ def get_db():
     except Exception:
         session = None
     if session is not None:
-        db = SnowparkDb(session)
-        db.execute('use schema P01_NORDWERK.APP')
-        return db
+        return SnowparkDb(session)
     return SnowflakeConnectorDb.connect(account=os.environ['SNOWFLAKE_ACCOUNT'], user=os.environ['SNOWFLAKE_USER'], authenticator=os.environ.get('SNOWFLAKE_AUTHENTICATOR', 'externalbrowser'), role=os.environ.get('SNOWFLAKE_ROLE', 'CLAUDE_ROLE'), warehouse=os.environ.get('SNOWFLAKE_WAREHOUSE', 'P01_TRANSFORM_WH'), database='P01_NORDWERK', schema='APP')
 
 def frame(rows) -> pd.DataFrame:

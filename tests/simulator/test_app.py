@@ -28,20 +28,13 @@ class _Result:
 
 
 class FakeSession:
-    last = None
-
     def __init__(self, duck):
         self.duck = duck
-        self.used_schema = None
-        FakeSession.last = self
 
     def sql(self, sql, params=None):
-        if sql.strip().lower().startswith("use schema"):      # the app pins its schema in Snowflake
-            self.used_schema = sql.strip()
-            return _Result([])
         if "current_user()" in sql:
             return _Result([_Row(u="TESTER")])
-        sql = re.sub(r"select (\w+\.\w+)\.nextval as n", r"select nextval('\1') as n", sql)  # Snowflake -> DuckDB
+        sql = re.sub(r"select ([\w.]+)\.nextval as n", r"select nextval('\1') as n", sql)  # Snowflake -> DuckDB
         if sql.strip().lower() in ("begin", "commit", "rollback"):
             self.duck.con.execute(sql)
             return _Result([])
@@ -64,17 +57,6 @@ def app(db, monkeypatch):
     at = streamlit_testing.AppTest.from_file(APP, default_timeout=30)
     at.run()
     return at, db
-
-
-def db_fake(at):
-    return FakeSession.last
-
-
-def test_app_pins_the_project_schema(app):
-    at, _ = app
-    assert not at.exception
-    # APP.* must resolve inside the project database, not the user's personal one
-    assert db_fake(at).used_schema == "use schema P01_NORDWERK.APP"
 
 
 def test_every_screen_renders(app):

@@ -20,7 +20,9 @@ def portable_ddl() -> list[str]:
 @pytest.fixture()
 def db():
     con = duckdb.connect()
-    con.execute("create schema APP")
+    con.execute("attach ':memory:' as P01_NORDWERK")        # same three-part names as Snowflake
+    con.execute("create schema P01_NORDWERK.APP")
+    con.execute("use P01_NORDWERK")
     for stmt in portable_ddl():
         con.execute(stmt)
     # Master data (in Snowflake these are views on PROD_MARTS)

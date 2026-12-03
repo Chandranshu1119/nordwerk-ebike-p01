@@ -52,9 +52,7 @@ def get_db():
     except Exception:
         session = None
     if session is not None:                                  # Streamlit in Snowflake
-        db = SnowparkDb(session)
-        db.execute("use schema P01_NORDWERK.APP")            # resolve APP.* inside the project database
-        return db
+        return SnowparkDb(session)
     return SnowflakeConnectorDb.connect(                     # local run
         account=os.environ["SNOWFLAKE_ACCOUNT"], user=os.environ["SNOWFLAKE_USER"],
         authenticator=os.environ.get("SNOWFLAKE_AUTHENTICATOR", "externalbrowser"),
