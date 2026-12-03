@@ -12,7 +12,7 @@ S3 (raw files) -> Snowflake P01_NORDWERK.RAW -> STG -> intermediate -> marts (db
 |---|---|---|
 | Raw | `P01_NORDWERK.RAW`, 38 base tables, 5,636,956 rows | Loaded |
 | Staging (legacy) | `P01_NORDWERK.STG`, 38 hand-made views | Present; replaced by dbt staging |
-| dbt staging | `dbt/models/staging`, 38 typed models + 235 tests | Compiles; output identical to STG (38/38 models, 5,636,956 rows, row-hash match); not yet built (needs CREATE SCHEMA, see below) |
+| dbt staging | `dbt/models/staging`, 38 typed models + 235 tests | Built in `DBT_DEV_STG`; `dbt build`: 264 pass, 9 warn (the known data-quality flags), 0 errors; output identical to STG (38/38 models, 5,636,956 rows, row-hash match) |
 | Intermediate and marts | not started | Planned |
 | Dashboards | not started | Planned |
 
@@ -53,11 +53,13 @@ cp dbt/profiles.yml.example ~/.dbt/profiles.yml   # merge into your existing fil
 cd dbt && dbt build --select staging
 ```
 
-The role in the profile needs to create the target schemas. `CLAUDE_ROLE` is currently read-only (USAGE on the database, SELECT on RAW), so an admin has to run once:
+The role in the profile needs SELECT on RAW and CREATE SCHEMA on the database (granted to `CLAUDE_ROLE`):
 
 ```sql
 grant create schema on database P01_NORDWERK to role CLAUDE_ROLE;
 ```
+
+Expected result: 273 nodes, 264 pass and 9 warnings. The warnings are the data-quality flags listed above (8 `_dq_*` flags plus RBKP exact duplicates); they report counts and do not fail the build.
 
 ## Data
 
