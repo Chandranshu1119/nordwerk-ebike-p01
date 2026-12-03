@@ -12,9 +12,10 @@ S3 (raw files) -> Snowflake RAW -> dbt: staging -> intermediate -> marts -> Powe
 |---|---|---|
 | Raw | `P01_NORDWERK.RAW`, 38 base tables, 5,636,956 rows | Loaded |
 | Staging (legacy) | `P01_NORDWERK.STG`, 38 hand-made views | Present; replaced by dbt staging |
-| dbt staging | `dbt/models/staging`, 38 typed models + 235 tests | Built in `DBT_DEV_STG`; `dbt build`: 264 pass, 9 warn (the known data-quality flags), 0 errors; output identical to STG (38/38 models, 5,636,956 rows, row-hash match) |
-| Intermediate | `dbt/models/intermediate`, 15 views in `DBT_DEV_INT` | Built; tests pass |
-| Marts | `dbt/models/marts`, 17 tables in `DBT_DEV_MARTS` | Built; tests pass (1 known warning); scenario KPIs match an independent recalculation |
+| dbt staging | `dbt/models/staging`, 38 typed models + 235 tests | Generated from `metadata/pipeline.yml`; built in dev; `dbt build`: 264 pass, 9 warn (the known data-quality flags), 0 errors; output identical to STG (38/38 models, 5,636,956 rows, row-hash match) |
+| Intermediate | `dbt/models/intermediate`, 15 views | Built; tests pass |
+| Marts | `dbt/models/marts`, 17 tables | Built; tests pass (1 known warning); scenario KPIs match an independent recalculation |
+| Environments | dev / ci / prod targets, GitHub Actions, `ops/snowflake` | Code ready; prod needs the one-time Snowflake setup below |
 | Dashboards | not started | Planned |
 
 ## Raw tables (38)
@@ -34,7 +35,7 @@ Larger tables: DOCUMENT_FLOW (~1.58M rows), MSEG (~1.30M), MARD_SNAPSHOT (~0.94M
 
 ## Staging layer (dbt)
 
-One model per raw table, `stg_<table>`, materialized as views in `<target schema>_STG` (e.g. `DBT_DEV_STG`), so the legacy `STG` views are not touched.
+One model per raw table, `stg_<table>`, materialized as views in the staging schema of the target (see Environments). The models are generated from metadata (see Metadata-driven pipeline), so they are one line each: `{{ stage_source('<table>') }}`.
 
 What each model does:
 
@@ -52,10 +53,10 @@ Strict layering: staging reads RAW, intermediate reads staging only, marts read 
 
 | Layer | Schema | Models |
 |---|---|---|
-| Intermediate (views) | `DBT_DEV_INT` | `int_scenarios`, `int_sales_order_lines`, `int_delivery_items`, `int_billing_items`, `int_customer_payments`, `int_purchase_order_lines`, `int_production_orders`, `int_work_center_daily`, `int_inventory_daily`, `int_cost_postings`, `int_calendar`, `int_materials`, `int_customers`, `int_suppliers`, `int_work_centers` |
-| Marts: dimensions | `DBT_DEV_MARTS` | `dim_scenario`, `dim_date`, `dim_material`, `dim_customer`, `dim_supplier`, `dim_work_center` |
-| Marts: facts | `DBT_DEV_MARTS` | `fct_sales_order_lines`, `fct_delivery_items`, `fct_purchase_order_lines`, `fct_production_orders`, `fct_work_center_daily`, `fct_inventory_daily`, `fct_billing_items`, `fct_customer_payments`, `fct_cost_postings` |
-| Marts: scenario KPIs | `DBT_DEV_MARTS` | `mart_scenario_kpis_monthly` (scenario x month), `mart_scenario_comparison` (scenario vs BASE) |
+| Intermediate (views) | `INTERMEDIATE` | `int_scenarios`, `int_sales_order_lines`, `int_delivery_items`, `int_billing_items`, `int_customer_payments`, `int_purchase_order_lines`, `int_production_orders`, `int_work_center_daily`, `int_inventory_daily`, `int_cost_postings`, `int_calendar`, `int_materials`, `int_customers`, `int_suppliers`, `int_work_centers` |
+| Marts: dimensions | `MARTS` | `dim_scenario`, `dim_date`, `dim_material`, `dim_customer`, `dim_supplier`, `dim_work_center` |
+| Marts: facts | `MARTS` | `fct_sales_order_lines`, `fct_delivery_items`, `fct_purchase_order_lines`, `fct_production_orders`, `fct_work_center_daily`, `fct_inventory_daily`, `fct_billing_items`, `fct_customer_payments`, `fct_cost_postings` |
+| Marts: scenario KPIs | `MARTS` | `mart_scenario_kpis_monthly` (scenario x month), `mart_scenario_comparison` (scenario vs BASE) |
 
 **Scenario rule.** `scenario_id` is the run folder. Each folder holds a complete timeline (BASE history up to the 2025-10-15 fork, then the scenario's own rows), so within one scenario nothing is double counted. Every fact carries `scenario_id`; never sum across scenarios.
 
@@ -93,18 +94,66 @@ Validation: the 9 headline KPIs for all 9 scenarios were recomputed independentl
 
 Known data-quality items carried into the marts: supplier `S99` is on 36 PO lines but missing from the supplier master (warning test); one cost type per new lever must be mapped in `int_cost_postings` (an `Other` group fails the build).
 
-## Run the dbt project
+## Metadata-driven pipeline
 
-```bash
-pip install dbt-snowflake
-cp dbt/profiles.yml.example ~/.dbt/profiles.yml   # merge into your existing file
-cd dbt && dbt build                      # or layer by layer: --select staging, intermediate, marts
+`metadata/pipeline.yml` is the single source of truth for ingestion and staging. One entry per raw table:
+
+```yaml
+- name: kna1
+  description: Customer master (SAP KNA1)
+  domain: Sales and delivery
+  load: {scope: master, file: KNA1.csv}      # scenario: raw/run_id=<RUN>/  master: raw/master/
+  primary_key: [customer_id]
+  columns:
+  - {name: customer_id, type: text}
+  - {name: discount_pct, type: number, scale: 6}
+  - {name: region, type: text, post_hash: upper}
+  dq_rules:
+  - {name: duplicate_entity, expression: "...", description: ...}
 ```
 
-The role in the profile needs SELECT on RAW and CREATE SCHEMA on the database (granted to `CLAUDE_ROLE`):
+What reads it:
 
-```sql
-grant create schema on database P01_NORDWERK to role CLAUDE_ROLE;
+| Consumer | What it does |
+|---|---|
+| `scripts/generate_dbt_from_metadata.py` | Validates the metadata (types, scales, keys, reserved words), then writes `_sources.yml` (each table carries its metadata in `meta.pipeline`), the 38 one-line `stg_<table>.sql` models and `_stg_models.yml` (keys, `run_id`, flags and DQ-rule tests). `--check` fails CI if the files are out of date. |
+| `macros/stage_source.sql` | Builds each staging model at compile time from the metadata: cast per column type, rename, scenario lineage, row hash, duplicate and parent-copy flags, one `_dq_<rule>` flag per rule. |
+| `macros/load_raw.sql` | `dbt run-operation load_raw` writes `COPY INTO RAW.<TABLE>` from the S3 stage for every table (dry run by default; `--args '{dry_run: false}'` to load). Idempotent through Snowflake load history; every load is logged to `OPS.PIPELINE_LOAD_LOG`. |
+
+To add or change a table: edit the metadata, run `python scripts/generate_dbt_from_metadata.py`, commit both. The refactor was checked against the previous hand-written models: all 38 compile to the same SQL, and the 235 staging tests are the same.
+
+## Environments
+
+| Target | Schemas | Who builds it | Role |
+|---|---|---|---|
+| `dev` | `DBT_<NAME>_STAGING`, `_INTERMEDIATE`, `_MARTS` | each developer, from a laptop | `P01_DEVELOPER` |
+| `ci` | `DBT_CI_PR_<n>_*`, dropped after the run | GitHub Actions, on every pull request | `P01_DEVELOPER` |
+| `prod` | `STAGING`, `INTERMEDIATE`, `MARTS` | GitHub Actions, on merge to `main` | `P01_TRANSFORMER` |
+| `loader` | `RAW`, `OPS` | GitHub Actions, on demand | `P01_LOADER` |
+
+Power BI and analysts read `MARTS` through `P01_REPORTER` (read-only). Schema names come from `macros/generate_schema_name.sql`: prod uses the layer name, every other target prefixes its own schema, so nobody writes to prod from a laptop.
+
+Workflows:
+
+- `.github/workflows/dbt_ci.yml` (pull request): metadata check and `dbt parse` with no credentials, then a full `dbt build` in the PR's own schemas, which are dropped afterwards.
+- `.github/workflows/dbt_deploy.yml` (merge to `main` or manual): optional `load_raw`, `dbt build --target prod`, `dbt docs generate`. It runs in the GitHub environment `production`, which can require an approval.
+
+### One-time setup
+
+1. Snowflake (admin): create a key pair for the service user, put the public key into `ops/snowflake/01_environments.sql`, and run that script. It creates the roles, the `P01_TRANSFORM_WH` warehouse, the `OPS` and prod schemas, and the service user `P01_DBT_SVC`.
+   ```bash
+   openssl genrsa 2048 | openssl pkcs8 -topk8 -inform PEM -out p01_dbt_svc.p8 -nocrypt
+   openssl rsa -in p01_dbt_svc.p8 -pubout -out p01_dbt_svc.pub    # paste the body (no header lines)
+   ```
+2. GitHub: create the environment `production` and add secrets `SNOWFLAKE_ACCOUNT`, `SNOWFLAKE_USER` (`P01_DBT_SVC`) and `SNOWFLAKE_PRIVATE_KEY` (contents of the `.p8` file). Then set the repository variable `SNOWFLAKE_ENABLED` to `true`; until then the Snowflake jobs are skipped and only the offline checks run.
+3. Optional cleanup: `ops/snowflake/02_cleanup_legacy.sql` drops the old `DBT_DEV_STG/INT/MARTS` schemas (and, once unused, the legacy `STG` views).
+
+### Local development
+
+```bash
+pip install -r requirements.txt
+cp dbt/profiles.yml.example ~/.dbt/profiles.yml   # merge into your file; set schema: DBT_<YOUR_NAME>
+cd dbt && dbt build                               # builds DBT_<YOUR_NAME>_STAGING / _INTERMEDIATE / _MARTS
 ```
 
 Expected result: staging 264 pass and 9 warnings (the data-quality flags listed above); intermediate all pass; marts 60 pass and 1 warning (supplier S99). Warnings report counts and do not fail the build.

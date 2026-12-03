@@ -1,15 +1,17 @@
-# Copy to ~/.dbt/profiles.yml (merge into your existing file). No secrets in this file.
+# Local development profile. Merge into ~/.dbt/profiles.yml. No secrets in this file.
+# CI and prod use dbt/ci/profiles.yml (service user, key pair) and run only in GitHub Actions.
 nordwerk_p01:
   target: dev
   outputs:
     dev:
       type: snowflake
-      account: <ORG>-<ACCOUNT>        # e.g. the account shown in Snowsight (LH03793 locator is in your account URL)
+      account: <ORG>-<ACCOUNT>          # from your Snowsight URL, e.g. BHHDZSG-LH03793
       user: <YOUR_USER>
-      authenticator: externalbrowser  # needs SSO; without it (e.g. trial accounts) remove this line and use
-      # password: "{{ env_var('SNOWFLAKE_PASSWORD') }}"   # read from the environment, never stored here
-      role: CLAUDE_ROLE               # needs SELECT on RAW and CREATE SCHEMA on P01_NORDWERK
-      warehouse: <YOUR_WAREHOUSE>
+      password: "{{ env_var('SNOWFLAKE_PASSWORD') }}"   # read from the environment, never stored
+      # authenticator: externalbrowser  # instead of password, if your account has SSO
+      role: P01_DEVELOPER               # read RAW, create your own schemas (see ops/snowflake)
+      warehouse: P01_TRANSFORM_WH
       database: P01_NORDWERK
-      schema: DBT_DEV                 # models land in DBT_DEV_STG etc.; existing STG views stay untouched
+      schema: DBT_<YOUR_NAME>           # models land in DBT_<YOUR_NAME>_STAGING / _INTERMEDIATE / _MARTS
       threads: 4
+      query_tag: dbt_dev

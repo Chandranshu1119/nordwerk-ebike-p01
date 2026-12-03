@@ -1,0 +1,39 @@
+# Profiles for GitHub Actions (used with --profiles-dir ci). No secrets in this
+# file: everything comes from repository secrets exposed as environment variables.
+# The service user authenticates with a key pair (no password, no MFA prompt).
+nordwerk_p01:
+  target: ci
+  outputs:
+    ci:
+      type: snowflake
+      account: "{{ env_var('SNOWFLAKE_ACCOUNT') }}"
+      user: "{{ env_var('SNOWFLAKE_USER') }}"
+      private_key: "{{ env_var('SNOWFLAKE_PRIVATE_KEY') }}"
+      role: P01_DEVELOPER
+      warehouse: P01_TRANSFORM_WH
+      database: P01_NORDWERK
+      schema: "{{ env_var('DBT_CI_SCHEMA', 'DBT_CI') }}"   # DBT_CI_PR_<n>, set by the workflow
+      threads: 8
+      query_tag: dbt_ci
+    prod:
+      type: snowflake
+      account: "{{ env_var('SNOWFLAKE_ACCOUNT') }}"
+      user: "{{ env_var('SNOWFLAKE_USER') }}"
+      private_key: "{{ env_var('SNOWFLAKE_PRIVATE_KEY') }}"
+      role: P01_TRANSFORMER
+      warehouse: P01_TRANSFORM_WH
+      database: P01_NORDWERK
+      schema: PROD          # not used for models: prod schemas are STAGING / INTERMEDIATE / MARTS
+      threads: 8
+      query_tag: dbt_prod
+    loader:
+      type: snowflake
+      account: "{{ env_var('SNOWFLAKE_ACCOUNT') }}"
+      user: "{{ env_var('SNOWFLAKE_USER') }}"
+      private_key: "{{ env_var('SNOWFLAKE_PRIVATE_KEY') }}"
+      role: P01_LOADER      # only for: dbt run-operation load_raw
+      warehouse: P01_TRANSFORM_WH
+      database: P01_NORDWERK
+      schema: RAW
+      threads: 1
+      query_tag: dbt_load

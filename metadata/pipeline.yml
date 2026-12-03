@@ -1,0 +1,777 @@
+# Pipeline metadata: the single source of truth for raw ingestion and staging.
+#
+# Each table entry drives:
+#   - load_raw (dbt run-operation): COPY INTO RAW.<TABLE> from the S3 stage
+#   - models/staging/_sources.yml, stg_<table>.sql and _stg_models.yml,
+#     written by scripts/generate_dbt_from_metadata.py
+#
+# Column types: text (trim, '' -> NULL), number (TRY_TO_NUMBER(.., 38, scale)),
+# date (TRY_TO_DATE). alias renames the output column; post_hash is applied
+# after the row hash. dq_rules become _dq_<name> flags and warning tests.
+# load.scope: scenario files live in raw/run_id=<RUN>/, master files in raw/master/.
+version: 1
+source:
+  name: p01_raw
+  database: P01_NORDWERK
+  schema: RAW
+  description: Raw synthetic SAP-style extracts for Nordwerk e-bikes, loaded from S3. Every business column is text with a lowercase quoted name; _SRC_FILE and _LOADED_AT are load metadata.
+load:
+  stage: P01_NORDWERK.RAW.P01_RAW_PUBLIC_STG
+  scenario_path: raw/run_id=
+  master_path: raw/master/
+  file_format:
+    type: csv
+    skip_header: 1
+    field_optionally_enclosed_by: '"'
+tables:
+- name: afko
+  description: Production order headers (SAP AFKO)
+  domain: Production and maintenance
+  load:
+    scope: scenario
+    file: AFKO.csv
+  primary_key:
+  - prod_order
+  columns:
+  - {name: run_id, type: text}
+  - {name: prod_order, type: number, scale: 0}
+  - {name: sku_id, type: text}
+  - {name: qty_planned, type: number, scale: 0}
+  - {name: qty_delivered, type: number, scale: 0}
+  - {name: qty_scrap, type: number, scale: 0}
+  - {name: created_date, type: date}
+  - {name: release_date, type: date}
+  - {name: finish_date, type: date}
+  - {name: planned_lt_days, type: number, scale: 0}
+  - {name: status, type: text}
+  - {name: wait_days_components, type: number, scale: 0}
+  - {name: blocking_skus, type: text}
+  - {name: priority_flag, type: number, scale: 0}
+  - {name: rush_sales_order, type: number, scale: 0}
+  - {name: mrp_run_id, type: text}
+  - {name: forecast_run_id, type: text}
+  - {name: origin_change_id, type: text}
+  - {name: created_by, type: text}
+  - {name: created_time, type: text}
+- name: afru
+  description: Production order confirmations (SAP AFRU)
+  domain: Production and maintenance
+  load:
+    scope: scenario
+    file: AFRU.csv
+  primary_key:
+  - conf_id
+  columns:
+  - {name: run_id, type: text}
+  - {name: conf_id, type: text}
+  - {name: prod_order, type: number, scale: 0}
+  - {name: op_no, type: text}
+  - {name: work_center_id, type: text}
+  - {name: machine_id, type: text}
+  - {name: confirm_date, type: date}
+  - {name: minutes, type: number, scale: 0}
+  - {name: yield_qty, type: number, scale: 0}
+  - {name: scrap_qty, type: number, scale: 0}
+  dq_rules:
+  - name: negative_value
+    expression: minutes < 0 or yield_qty < 0 or scrap_qty < 0
+    description: minutes, yield or scrap quantity is negative
+- name: cost_posting
+  description: Cost postings (finance)
+  domain: Finance and reference
+  load:
+    scope: scenario
+    file: COST_POSTING.csv
+  primary_key:
+  - posting_id
+  columns:
+  - {name: run_id, type: text}
+  - {name: posting_id, type: text}
+  - {name: posting_date, type: date}
+  - {name: cost_type, type: text}
+  - {name: amount_eur, type: number, scale: 6}
+  - {name: sku_id, type: text}
+  - {name: supplier_id, type: text}
+  - {name: customer_id, type: text}
+  - {name: ref_doc_type, type: text}
+  - {name: ref_doc, type: text}
+  - {name: origin_change_id, type: text}
+- name: credit_memo
+  description: Credit memos to customers
+  domain: Sales and delivery
+  load:
+    scope: scenario
+    file: CREDIT_MEMO.csv
+  primary_key:
+  - credit_doc
+  columns:
+  - {name: run_id, type: text}
+  - {name: credit_doc, type: number, scale: 0}
+  - {name: billing_doc, type: number, scale: 0}
+  - {name: delivery, type: number, scale: 0}
+  - {name: delivery_item, type: number, scale: 0}
+  - {name: customer_id, type: text}
+  - {name: sku_id, type: text}
+  - {name: credit_date, type: date}
+  - {name: amount_eur, type: number, scale: 6}
+  - {name: reason, type: text}
+  - {name: days_late, type: number, scale: 0}
+- name: crhd
+  description: Work centers (SAP CRHD)
+  domain: Production and maintenance
+  load:
+    scope: master
+    file: CRHD.csv
+  primary_key:
+  - work_center_id
+  columns:
+  - {name: work_center_id, type: text}
+  - {name: name, type: text}
+  - {name: n_machines, type: number, scale: 0}
+  - {name: minutes_per_machine_day, type: number, scale: 0}
+- name: customer_payment
+  description: Incoming customer payments
+  domain: Sales and delivery
+  load:
+    scope: scenario
+    file: CUSTOMER_PAYMENT.csv
+  primary_key:
+  - payment_doc
+  columns:
+  - {name: run_id, type: text}
+  - {name: payment_doc, type: number, scale: 0}
+  - {name: billing_doc, type: number, scale: 0}
+  - {name: customer_id, type: text}
+  - {name: payment_date, type: date}
+  - {name: amount_eur, type: number, scale: 6}
+  - {name: disputed_flag, type: number, scale: 0}
+  - {name: days_beyond_terms, type: number, scale: 0}
+  dq_rules:
+  - name: missing_amount
+    expression: amount_eur is null
+    description: payment has no amount
+- name: dim_date
+  description: Calendar dimension
+  domain: Finance and reference
+  load:
+    scope: master
+    file: DIM_DATE.csv
+  primary_key:
+  - date
+  columns:
+  - {name: date, type: date}
+  - {name: year, type: number, scale: 0}
+  - {name: month, type: number, scale: 0}
+  - {name: iso_week_start, type: date}
+  - {name: weekday, type: number, scale: 0}
+  - {name: is_workday, type: number, scale: 0}
+- name: document_flow
+  description: Document flow links, predecessor to successor (SAP VBFA style)
+  domain: Inventory
+  load:
+    scope: scenario
+    file: DOCUMENT_FLOW.csv
+  primary_key:
+  - pred_type
+  - pred_doc
+  - pred_item
+  - succ_type
+  - succ_doc
+  - succ_item
+  columns:
+  - {name: run_id, type: text}
+  - {name: pred_type, type: text}
+  - {name: pred_doc, type: number, scale: 0}
+  - {name: pred_item, type: number, scale: 0}
+  - {name: succ_type, type: text}
+  - {name: succ_doc, type: number, scale: 0}
+  - {name: succ_item, type: number, scale: 0}
+  - {name: sku_id, type: text}
+  - {name: qty, type: number, scale: 6}
+  - {name: flow_date, type: date}
+- name: eban
+  description: Purchase requisitions (SAP EBAN)
+  domain: Procurement
+  load:
+    scope: scenario
+    file: EBAN.csv
+  primary_key:
+  - pr_id
+  columns:
+  - {name: run_id, type: text}
+  - {name: pr_id, type: text}
+  - {name: sku_id, type: text}
+  - {name: qty, type: number, scale: 0}
+  - {name: created_on, type: date}
+  - {name: mrp_run_id, type: text}
+  - {name: forecast_run_id, type: text}
+  - {name: po_id, type: text}
+  - {name: origin_change_id, type: text}
+- name: eina
+  description: Purchasing info records (SAP EINA)
+  domain: Procurement
+  load:
+    scope: master
+    file: EINA.csv
+  primary_key:
+  - sku_id
+  columns:
+  - {name: supplier_id, type: text}
+  - {name: sku_id, type: text}
+  - {name: planned_delivery_days, type: number, scale: 0}
+  - {name: moq, type: number, scale: 0}
+  - {name: net_price_eur, type: number, scale: 6}
+  - {name: valid_from, type: date}
+- name: ekko
+  description: Purchase order headers (SAP EKKO)
+  domain: Procurement
+  load:
+    scope: scenario
+    file: EKKO.csv
+  primary_key:
+  - po_id
+  columns:
+  - {name: run_id, type: text}
+  - {name: po_id, type: text}
+  - {name: supplier_id, type: text}
+  - {name: po_date, type: date}
+  - {name: payment_terms_days, type: number, scale: 0}
+  - {name: currency, type: text}
+  - {name: exchange_rate, type: number, scale: 6}
+  - {name: origin_change_id, type: text}
+  - {name: created_by, type: text}
+  - {name: created_time, type: text}
+- name: ekpo
+  description: Purchase order items (SAP EKPO)
+  domain: Procurement
+  load:
+    scope: scenario
+    file: EKPO.csv
+  primary_key:
+  - po_id
+  - item
+  columns:
+  - {name: run_id, type: text}
+  - {name: po_id, type: text}
+  - {name: item, type: number, scale: 0}
+  - {name: sku_id, type: text}
+  - {name: qty, type: number, scale: 0}
+  - {name: net_price_doc_ccy, type: number, scale: 6}
+  - {name: currency, type: text}
+  - {name: net_price_eur, type: number, scale: 6}
+  - {name: confirmed_delivery_date, type: date}
+  - {name: pr_id, type: text}
+  - {name: qty_received, type: number, scale: 0}
+  - {name: first_receipt_date, type: date}
+  - {name: last_receipt_date, type: date}
+  - {name: expedited_flag, type: number, scale: 0}
+- name: equi
+  description: Equipment / machines (SAP EQUI)
+  domain: Production and maintenance
+  load:
+    scope: master
+    file: EQUI.csv
+  primary_key:
+  - machine_id
+  columns:
+  - {name: machine_id, type: text}
+  - {name: work_center_id, type: text}
+- name: exchange_rates
+  description: Daily currency exchange rates
+  domain: Finance and reference
+  load:
+    scope: master
+    file: EXCHANGE_RATES.csv
+  primary_key:
+  - date
+  - from_currency
+  - to_currency
+  columns:
+  - {name: date, type: date}
+  - {name: from_currency, type: text}
+  - {name: to_currency, type: text}
+  - {name: rate, type: number, scale: 6}
+- name: kna1
+  description: Customer master (SAP KNA1)
+  domain: Sales and delivery
+  load:
+    scope: master
+    file: KNA1.csv
+  primary_key:
+  - customer_id
+  columns:
+  - {name: customer_id, type: text}
+  - {name: name, type: text}
+  - {name: city, type: text}
+  - {name: region, type: text, post_hash: upper}
+  - {name: country, type: text}
+  - {name: size_class, type: text}
+  - {name: customer_since, type: number, scale: 0}
+  - {name: payment_terms_days, type: number, scale: 0}
+  - {name: discount_pct, type: number, scale: 6}
+  - {name: complete_delivery_flag, type: number, scale: 0}
+  - {name: carrier_days_base, type: number, scale: 0}
+  - {name: requested_lead_days_mean, type: number, scale: 0}
+  dq_rules:
+  - name: duplicate_entity
+    expression: row_number() over (partition by lower(trim(name)), city order by customer_id) > 1
+    description: same customer name and city as an earlier customer_id
+- name: lfa1
+  description: Supplier master (SAP LFA1)
+  domain: Procurement
+  load:
+    scope: master
+    file: LFA1.csv
+  primary_key:
+  - supplier_id
+  columns:
+  - {name: supplier_id, type: text}
+  - {name: name, type: text}
+  - {name: role, type: text}
+  - {name: country, type: text}
+  - {name: currency, type: text}
+  - {name: payment_terms_days, type: number, scale: 0}
+  - {name: master_planned_delivery_days, type: number, scale: 0}
+- name: likp
+  description: Outbound delivery headers (SAP LIKP)
+  domain: Sales and delivery
+  load:
+    scope: scenario
+    file: LIKP.csv
+  primary_key:
+  - delivery
+  columns:
+  - {name: run_id, type: text}
+  - {name: delivery, type: number, scale: 0}
+  - {name: sales_order, type: number, scale: 0}
+  - {name: customer_id, type: text}
+  - {name: goods_issue_date, type: date}
+  - {name: express_flag, type: number, scale: 0}
+  - {name: origin_change_id, type: text}
+  - {name: created_by, type: text}
+  - {name: created_time, type: text}
+  dq_rules:
+  - name: invalid_time
+    expression: created_time is not null and try_to_time(created_time) is null
+    description: created_time is not a valid time of day
+- name: lips
+  description: Outbound delivery items (SAP LIPS)
+  domain: Sales and delivery
+  load:
+    scope: scenario
+    file: LIPS.csv
+  primary_key:
+  - delivery
+  - item
+  columns:
+  - {name: run_id, type: text}
+  - {name: delivery, type: number, scale: 0}
+  - {name: item, type: number, scale: 0}
+  - {name: sales_order, type: number, scale: 0}
+  - {name: so_item, type: number, scale: 0}
+  - {name: sched_line, type: number, scale: 0}
+  - {name: sku_id, type: text}
+  - {name: qty, type: number, scale: 0}
+  - {name: promise_date, type: date}
+  - {name: goods_issue_date, type: date}
+  - {name: delivered_date, type: date}
+  - {name: delay_days, type: number, scale: 0}
+  dq_rules:
+  - name: date_sequence
+    expression: delivered_date < goods_issue_date
+    description: delivered before goods issue
+- name: machine_downtime
+  description: Machine downtime events
+  domain: Production and maintenance
+  load:
+    scope: scenario
+    file: MACHINE_DOWNTIME.csv
+  primary_key:
+  - event_id
+  columns:
+  - {name: run_id, type: text}
+  - {name: event_id, type: text}
+  - {name: machine_id, type: text}
+  - {name: work_center_id, type: text}
+  - {name: event_date, type: date}
+  - {name: minutes, type: number, scale: 0}
+  - {name: event_type, type: text}
+  - {name: reason, type: text}
+- name: mara
+  description: Material master (SAP MARA)
+  domain: Inventory
+  load:
+    scope: master
+    file: MARA.csv
+  primary_key:
+  - sku_id
+  columns:
+  - {name: sku_id, type: text}
+  - {name: description, type: text}
+  - {name: material_type, type: text}
+  - {name: procurement_type, type: text}
+  - {name: product_family, type: text}
+  - {name: uom, type: text}
+  - {name: std_cost_eur, type: number, scale: 6}
+  - {name: list_price_eur, type: number, scale: 6}
+  - {name: is_sellable, type: number, scale: 0}
+  - {name: is_spare_part, type: number, scale: 0}
+  - {name: supplier_id, type: text}
+  - {name: moq_or_lot_size, type: number, scale: 0}
+  - {name: planned_lead_time_days_master, type: number, scale: 0}
+  - {name: routing_group, type: text}
+  - {name: low_level_code, type: number, scale: 0}
+- name: mard_snapshot
+  description: Daily stock snapshot per material (SAP MARD)
+  domain: Inventory
+  load:
+    scope: scenario
+    file: MARD_SNAPSHOT.csv
+  primary_key:
+  - snapshot_date
+  - sku_id
+  columns:
+  - {name: run_id, type: text}
+  - {name: snapshot_date, type: date}
+  - {name: sku_id, type: text}
+  - {name: on_hand_qty, type: number, scale: 6}
+  - {name: value_eur, type: number, scale: 6}
+  - {name: open_sales_qty, type: number, scale: 0}
+  - {name: open_supply_qty, type: number, scale: 0}
+- name: mkpf
+  description: Material document headers (SAP MKPF)
+  domain: Inventory
+  load:
+    scope: scenario
+    file: MKPF.csv
+  primary_key:
+  - mat_doc
+  columns:
+  - {name: run_id, type: text}
+  - {name: mat_doc, type: number, scale: 0}
+  - {name: posting_date, type: date}
+  - {name: movement_type, type: number, scale: 0}
+  - {name: ref_doc_type, type: text}
+  - {name: ref_doc, type: text}
+  - {name: origin_change_id, type: text}
+  - {name: created_by, type: text}
+  - {name: created_time, type: text}
+- name: mpop_forecast
+  description: Demand forecast per material and week (SAP MPOP)
+  domain: Planning and decisions
+  load:
+    scope: scenario
+    file: MPOP_FORECAST.csv
+  primary_key:
+  - forecast_run_id
+  - sku_id
+  - week_start
+  columns:
+  - {name: run_id, type: text}
+  - {name: forecast_run_id, type: text}
+  - {name: sku_id, type: text}
+  - {name: week_start, type: date}
+  - {name: rate_per_workday, type: number, scale: 6}
+  - {name: method, type: text}
+- name: mseg
+  description: Material document items / stock movements (SAP MSEG)
+  domain: Inventory
+  load:
+    scope: scenario
+    file: MSEG.csv
+  primary_key:
+  - mat_doc
+  - item
+  columns:
+  - {name: run_id, type: text}
+  - {name: mat_doc, type: number, scale: 0}
+  - {name: item, type: number, scale: 0}
+  - {name: sku_id, type: text}
+  - {name: qty_signed, type: number, scale: 6}
+  - {name: value_eur, type: number, scale: 6}
+  - {name: movement_type, type: number, scale: 0}
+  - {name: ref_doc_type, type: text}
+  - {name: ref_doc, type: text}
+  - {name: ref_item, type: number, scale: 0}
+  dq_rules:
+  - name: zero_quantity
+    expression: qty_signed = 0
+    description: material movement with zero quantity
+- name: planner_decision
+  description: Planner decisions
+  domain: Planning and decisions
+  load:
+    scope: scenario
+    file: PLANNER_DECISION.csv
+  primary_key:
+  - decision_id
+  columns:
+  - {name: run_id, type: text}
+  - {name: decision_id, type: text}
+  - {name: decided_on, type: date}
+  - {name: user_id, type: text}
+  - {name: decision_type, type: text}
+  - {name: po_id, type: text}
+  - {name: po_item, type: number, scale: 0}
+  - {name: sku_id, type: text}
+  - {name: supplier_id, type: text}
+  - {name: trigger, type: text, alias: decision_trigger}
+  - {name: days_overdue, type: number, scale: 0}
+  - {name: blocked_prod_orders, type: number, scale: 0}
+  - {name: decision, type: text}
+  - {name: reason, type: text}
+  - {name: freight_cost_eur, type: number, scale: 6}
+  - {name: new_expected_date, type: date}
+  - {name: change_id, type: text}
+- name: plan_params
+  description: Planning parameters with validity ranges
+  domain: Planning and decisions
+  load:
+    scope: scenario
+    file: PLAN_PARAMS.csv
+  primary_key:
+  - scope
+  - scope_id
+  - param_name
+  - valid_from
+  columns:
+  - {name: run_id, type: text}
+  - {name: scope, type: text}
+  - {name: scope_id, type: text}
+  - {name: param_name, type: text}
+  - {name: value, type: text}
+  - {name: valid_from, type: date}
+  - {name: valid_to, type: text}
+  - {name: change_id, type: text}
+  - {name: changed_by, type: text}
+  - {name: comment, type: text}
+- name: plpo
+  description: Routing operations (SAP PLPO)
+  domain: Production and maintenance
+  load:
+    scope: master
+    file: PLPO.csv
+  primary_key:
+  - sku_id
+  - op_no
+  columns:
+  - {name: sku_id, type: text}
+  - {name: op_no, type: text}
+  - {name: work_center_id, type: text}
+  - {name: minutes_per_unit, type: number, scale: 0}
+- name: price_conditions
+  description: Sales price conditions with validity
+  domain: Sales and delivery
+  load:
+    scope: master
+    file: PRICE_CONDITIONS.csv
+  primary_key:
+  - sku_id
+  - valid_from
+  columns:
+  - {name: sku_id, type: text}
+  - {name: valid_from, type: date}
+  - {name: list_price_eur, type: number, scale: 6}
+- name: rbkp
+  description: Supplier invoice headers (SAP RBKP)
+  domain: Procurement
+  load:
+    scope: scenario
+    file: RBKP.csv
+  primary_key:
+  - invoice_doc
+  columns:
+  - {name: run_id, type: text}
+  - {name: invoice_doc, type: number, scale: 0}
+  - {name: po_id, type: text}
+  - {name: po_item, type: number, scale: 0}
+  - {name: gr_mat_doc, type: number, scale: 0}
+  - {name: supplier_id, type: text}
+  - {name: sku_id, type: text}
+  - {name: invoice_date, type: date}
+  - {name: posting_date, type: date}
+  - {name: qty, type: number, scale: 0}
+  - {name: currency, type: text}
+  - {name: amount_doc_ccy, type: number, scale: 6}
+  - {name: exchange_rate, type: number, scale: 6}
+  - {name: amount_eur, type: number, scale: 6}
+  - {name: status, type: text}
+  - {name: due_date, type: date}
+  dq_rules:
+  - name: duplicate_doc
+    expression: row_number() over (partition by run_id, invoice_doc, _src_file order by _loaded_at) > 1
+    description: invoice_doc repeated within the same run and file
+- name: return
+  description: Customer returns
+  domain: Sales and delivery
+  load:
+    scope: scenario
+    file: RETURN.csv
+  primary_key:
+  - return_doc
+  columns:
+  - {name: run_id, type: text}
+  - {name: return_doc, type: number, scale: 0}
+  - {name: delivery, type: number, scale: 0}
+  - {name: delivery_item, type: number, scale: 0}
+  - {name: sales_order, type: number, scale: 0}
+  - {name: customer_id, type: text}
+  - {name: sku_id, type: text}
+  - {name: qty, type: number, scale: 0}
+  - {name: return_date, type: date}
+  - {name: reason, type: text}
+  - {name: disposition, type: text}
+  - {name: credit_amount_eur, type: number, scale: 6}
+- name: runs
+  description: 'Simulation runs: BASE plus scenario branches and the change each one applies'
+  domain: Planning and decisions
+  load:
+    scope: master
+    file: RUNS.csv
+  primary_key:
+  - run_id
+  columns:
+  - {name: run_id, type: text}
+  - {name: parent_run_id, type: text}
+  - {name: branch_date, type: date}
+  - {name: change_id, type: text}
+  - {name: levers, type: text}
+  - {name: description, type: text}
+- name: stpo
+  description: Bill of materials items (SAP STPO)
+  domain: Production and maintenance
+  load:
+    scope: master
+    file: STPO.csv
+  primary_key:
+  - parent_sku
+  - component_sku
+  columns:
+  - {name: parent_sku, type: text}
+  - {name: component_sku, type: text}
+  - {name: qty_per_parent, type: number, scale: 6}
+  - {name: uom, type: text}
+  - {name: valid_from, type: date}
+- name: vbak
+  description: Sales order headers (SAP VBAK)
+  domain: Sales and delivery
+  load:
+    scope: scenario
+    file: VBAK.csv
+  primary_key:
+  - sales_order
+  columns:
+  - {name: run_id, type: text}
+  - {name: sales_order, type: number, scale: 0}
+  - {name: order_date, type: date}
+  - {name: customer_id, type: text}
+  - {name: order_type, type: text}
+  - {name: rush_flag, type: number, scale: 0}
+  - {name: promo_flag, type: number, scale: 0}
+  - {name: n_items, type: number, scale: 0}
+  - {name: created_by, type: text}
+  - {name: created_time, type: text}
+- name: vbap
+  description: Sales order items (SAP VBAP)
+  domain: Sales and delivery
+  load:
+    scope: scenario
+    file: VBAP.csv
+  primary_key:
+  - sales_order
+  - item
+  columns:
+  - {name: run_id, type: text}
+  - {name: sales_order, type: number, scale: 0}
+  - {name: item, type: number, scale: 0}
+  - {name: sku_id, type: text}
+  - {name: qty, type: number, scale: 0}
+  - {name: net_price_eur, type: number, scale: 6}
+  - {name: requested_date, type: date}
+  - {name: offered_promise_date, type: date}
+  - {name: rejection_reason, type: text}
+  - {name: lost_qty, type: number, scale: 0}
+- name: vbep
+  description: Sales order schedule lines (SAP VBEP)
+  domain: Sales and delivery
+  load:
+    scope: scenario
+    file: VBEP.csv
+  primary_key:
+  - sales_order
+  - item
+  - sched_line
+  columns:
+  - {name: run_id, type: text}
+  - {name: sales_order, type: number, scale: 0}
+  - {name: item, type: number, scale: 0}
+  - {name: sched_line, type: number, scale: 0}
+  - {name: confirmed_qty, type: number, scale: 0}
+  - {name: confirmed_date, type: date}
+  - {name: created_on, type: date}
+  - {name: atp_basis, type: text}
+  - {name: delivered_qty, type: number, scale: 0}
+  - {name: cancel_qty, type: number, scale: 0}
+  - {name: cancel_date, type: date}
+  - {name: origin_change_id, type: text}
+- name: vbrk
+  description: Billing document headers (SAP VBRK)
+  domain: Sales and delivery
+  load:
+    scope: scenario
+    file: VBRK.csv
+  primary_key:
+  - billing_doc
+  columns:
+  - {name: run_id, type: text}
+  - {name: billing_doc, type: number, scale: 0}
+  - {name: doc_type, type: text}
+  - {name: delivery, type: number, scale: 0}
+  - {name: customer_id, type: text}
+  - {name: billing_date, type: date}
+  - {name: net_value_eur, type: number, scale: 6}
+  - {name: payment_terms_days, type: number, scale: 0}
+  - {name: due_date, type: date}
+  - {name: created_by, type: text}
+  - {name: created_time, type: text}
+  dq_rules:
+  - name: date_sequence
+    expression: due_date < billing_date
+    description: due date before billing date
+- name: vbrp
+  description: Billing document items (SAP VBRP)
+  domain: Sales and delivery
+  load:
+    scope: scenario
+    file: VBRP.csv
+  primary_key:
+  - billing_doc
+  - item
+  columns:
+  - {name: run_id, type: text}
+  - {name: billing_doc, type: number, scale: 0}
+  - {name: item, type: number, scale: 0}
+  - {name: delivery, type: number, scale: 0}
+  - {name: delivery_item, type: number, scale: 0}
+  - {name: sku_id, type: text}
+  - {name: qty, type: number, scale: 0}
+  - {name: net_value_eur, type: number, scale: 6}
+  - {name: std_cost_eur, type: number, scale: 6}
+- name: vendor_payment
+  description: Outgoing supplier payments
+  domain: Procurement
+  load:
+    scope: scenario
+    file: VENDOR_PAYMENT.csv
+  primary_key:
+  - payment_doc
+  columns:
+  - {name: run_id, type: text}
+  - {name: payment_doc, type: number, scale: 0}
+  - {name: invoice_doc, type: number, scale: 0}
+  - {name: supplier_id, type: text}
+  - {name: payment_date, type: date}
+  - {name: currency, type: text}
+  - {name: amount_doc_ccy, type: number, scale: 6}
+  - {name: exchange_rate, type: number, scale: 6}
+  - {name: amount_eur, type: number, scale: 6}

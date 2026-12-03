@@ -10,13 +10,18 @@ models:
   nordwerk_p01:
     staging:
       +materialized: view
-      +schema: stg
+      +schema: staging
     intermediate:
       +materialized: view
-      +schema: int
+      +schema: intermediate
     marts:
       +materialized: table
       +schema: marts
+
+# Environments (targets in profiles.yml):
+#   dev   personal schemas DBT_<USER>_<LAYER>, built from a laptop
+#   ci    DBT_CI_PR_<n>_<LAYER>, built and dropped by GitHub Actions on each pull request
+#   prod  STAGING / INTERMEDIATE / MARTS, built only by the deploy workflow (service user)
 
 vars:
   # Scenario the others are compared with.

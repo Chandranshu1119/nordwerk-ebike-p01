@@ -1,0 +1,63 @@
+# Production deploy: runs on every merge to main (and on demand).
+#   1. optional: load new raw files (metadata-driven load_raw, role P01_LOADER)
+#   2. dbt build --target prod      -> STAGING, INTERMEDIATE, MARTS
+#   3. dbt docs generate            -> kept as a build artifact
+# The "production" GitHub environment holds the secrets and can require an approval.
+name: dbt deploy (prod)
+
+on:
+  push:
+    branches: [main]
+    paths: ["dbt/**", "metadata/**", "scripts/**", "requirements.txt", ".github/workflows/dbt_*.yml"]
+  workflow_dispatch:
+    inputs:
+      load_raw:
+        description: "Load new raw files from S3 before building"
+        type: boolean
+        default: false
+
+concurrency:
+  group: dbt-prod
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    # Runs once Snowflake is set up (repository variable SNOWFLAKE_ENABLED = true).
+    if: vars.SNOWFLAKE_ENABLED == 'true'
+    runs-on: ubuntu-latest
+    environment: production
+    defaults:
+      run:
+        working-directory: dbt
+    env:
+      SNOWFLAKE_ACCOUNT: ${{ secrets.SNOWFLAKE_ACCOUNT }}
+      SNOWFLAKE_USER: ${{ secrets.SNOWFLAKE_USER }}
+      SNOWFLAKE_PRIVATE_KEY: ${{ secrets.SNOWFLAKE_PRIVATE_KEY }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - run: pip install -r ../requirements.txt
+      - name: Metadata and generated staging are in sync
+        run: python ../scripts/generate_dbt_from_metadata.py --check
+      - name: Load raw files (metadata-driven)
+        if: github.event_name == 'workflow_dispatch' && inputs.load_raw
+        run: |
+          dbt run-operation load_raw --args '{dry_run: false}' --profiles-dir ci --target loader
+      - name: dbt build (prod)
+        run: dbt build --profiles-dir ci --target prod
+      - name: dbt docs
+        run: dbt docs generate --profiles-dir ci --target prod
+      - name: Keep artifacts
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: dbt-prod-${{ github.run_number }}
+          path: |
+            dbt/target/run_results.json
+            dbt/target/manifest.json
+            dbt/target/catalog.json
+            dbt/target/index.html
+          retention-days: 30

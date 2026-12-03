@@ -1,0 +1,70 @@
+# Pull request checks.
+#   validate: metadata is valid, generated staging files are current, project parses (no secrets needed)
+#   build:    full dbt build in throwaway schemas DBT_CI_PR_<n>_*, dropped afterwards
+name: dbt CI
+
+on:
+  pull_request:
+    paths: ["dbt/**", "metadata/**", "scripts/**", "requirements.txt", ".github/workflows/dbt_*.yml"]
+
+concurrency:
+  group: dbt-ci-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: dbt
+    env:
+      SNOWFLAKE_ACCOUNT: placeholder
+      SNOWFLAKE_USER: placeholder
+      SNOWFLAKE_PRIVATE_KEY: placeholder
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - run: pip install -r ../requirements.txt
+      - name: Metadata and generated staging are in sync
+        run: python ../scripts/generate_dbt_from_metadata.py --check
+      - name: Project parses
+        run: dbt parse --profiles-dir ci --target ci
+
+  build:
+    needs: validate
+    runs-on: ubuntu-latest
+    # Runs once Snowflake is set up (repository variable SNOWFLAKE_ENABLED = true).
+    # Secrets are not available to pull requests from forks; skip instead of failing.
+    if: vars.SNOWFLAKE_ENABLED == 'true' && github.event.pull_request.head.repo.full_name == github.repository
+    defaults:
+      run:
+        working-directory: dbt
+    env:
+      SNOWFLAKE_ACCOUNT: ${{ secrets.SNOWFLAKE_ACCOUNT }}
+      SNOWFLAKE_USER: ${{ secrets.SNOWFLAKE_USER }}
+      SNOWFLAKE_PRIVATE_KEY: ${{ secrets.SNOWFLAKE_PRIVATE_KEY }}
+      DBT_CI_SCHEMA: DBT_CI_PR_${{ github.event.pull_request.number }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - run: pip install -r ../requirements.txt
+      - name: dbt build (CI schemas)
+        run: dbt build --profiles-dir ci --target ci
+      - name: Drop CI schemas
+        if: always()
+        run: dbt run-operation drop_ci_schemas --profiles-dir ci --target ci
+      - name: Keep run results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: dbt-ci-pr-${{ github.event.pull_request.number }}
+          path: |
+            dbt/target/run_results.json
+            dbt/target/manifest.json
+          retention-days: 14
