@@ -7,7 +7,9 @@
 #
 # Column types: text (trim, '' -> NULL), number (TRY_TO_NUMBER(.., 38, scale)),
 # date (TRY_TO_DATE). alias renames the output column; post_hash is applied
-# after the row hash. dq_rules become _dq_<name> flags and warning tests.
+# after the row hash. dq_rules become _dq_<name> flags and tests: with a baseline
+# (known count) the test warns up to 1.5x the baseline and fails above it; without
+# one it only warns.
 # load.scope: scenario files live in raw/run_id=<RUN>/, master files in raw/master/.
 version: 1
 source:
@@ -80,6 +82,7 @@ tables:
   - name: negative_value
     expression: minutes < 0 or yield_qty < 0 or scrap_qty < 0
     description: minutes, yield or scrap quantity is negative
+    baseline: 168        # rows flagged in the 2026-12-03 extract
 - name: cost_posting
   description: Cost postings (finance)
   domain: Finance and reference
@@ -154,6 +157,7 @@ tables:
   - name: missing_amount
     expression: amount_eur is null
     description: payment has no amount
+    baseline: 202        # rows flagged in the 2026-12-03 extract
 - name: dim_date
   description: Calendar dimension
   domain: Finance and reference
@@ -320,6 +324,7 @@ tables:
   - name: duplicate_entity
     expression: row_number() over (partition by lower(trim(name)), city order by customer_id) > 1
     description: same customer name and city as an earlier customer_id
+    baseline: 3        # rows flagged in the 2026-12-03 extract
 - name: lfa1
   description: Supplier master (SAP LFA1)
   domain: Procurement
@@ -358,6 +363,7 @@ tables:
   - name: invalid_time
     expression: created_time is not null and try_to_time(created_time) is null
     description: created_time is not a valid time of day
+    baseline: 135        # rows flagged in the 2026-12-03 extract
 - name: lips
   description: Outbound delivery items (SAP LIPS)
   domain: Sales and delivery
@@ -384,6 +390,7 @@ tables:
   - name: date_sequence
     expression: delivered_date < goods_issue_date
     description: delivered before goods issue
+    baseline: 293        # rows flagged in the 2026-12-03 extract
 - name: machine_downtime
   description: Machine downtime events
   domain: Production and maintenance
@@ -501,6 +508,7 @@ tables:
   - name: zero_quantity
     expression: qty_signed = 0
     description: material movement with zero quantity
+    baseline: 92        # rows flagged in the 2026-12-03 extract
 - name: planner_decision
   description: Planner decisions
   domain: Planning and decisions
@@ -577,6 +585,7 @@ tables:
   - {name: valid_from, type: date}
   - {name: list_price_eur, type: number, scale: 6}
 - name: rbkp
+  exact_duplicate_baseline: 37   # identical rows in the extract (removed downstream)
   description: Supplier invoice headers (SAP RBKP)
   domain: Procurement
   load:
@@ -605,6 +614,7 @@ tables:
   - name: duplicate_doc
     expression: row_number() over (partition by run_id, invoice_doc, _src_file order by _loaded_at) > 1
     description: invoice_doc repeated within the same run and file
+    baseline: 37        # rows flagged in the 2026-12-03 extract
 - name: return
   description: Customer returns
   domain: Sales and delivery
@@ -742,6 +752,7 @@ tables:
   - name: date_sequence
     expression: due_date < billing_date
     description: due date before billing date
+    baseline: 168        # rows flagged in the 2026-12-03 extract
 - name: vbrp
   description: Billing document items (SAP VBRP)
   domain: Sales and delivery

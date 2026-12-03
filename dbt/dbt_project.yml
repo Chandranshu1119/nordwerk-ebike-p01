@@ -1,6 +1,9 @@
 name: nordwerk_p01
 version: "1.0.0"
 config-version: 2
+# One engine everywhere (requirements.txt pins dbt-core 1.12.8). dbt Fusion 2.x is refused
+# so local builds cannot pass on an engine that CI and prod do not use.
+require-dbt-version: [">=1.12.0", "<1.13.0"]
 profile: nordwerk_p01
 model-paths: ["models"]
 macro-paths: ["macros"]
