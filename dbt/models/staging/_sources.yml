@@ -1,44 +1,84 @@
 version: 2
+
 sources:
   - name: p01_raw
+    description: Raw synthetic SAP-style extracts for Nordwerk e-bikes, loaded from S3. Every business column is text with a lowercase quoted name; _SRC_FILE and _LOADED_AT are load metadata.
     database: P01_NORDWERK
     schema: RAW
     tables:
       - name: afko
+        description: "Production order headers (SAP AFKO)"
       - name: afru
+        description: "Production order confirmations (SAP AFRU)"
       - name: cost_posting
+        description: "Cost postings (finance)"
       - name: credit_memo
+        description: "Credit memos to customers"
       - name: crhd
+        description: "Work centers (SAP CRHD)"
       - name: customer_payment
+        description: "Incoming customer payments"
       - name: dim_date
+        description: "Calendar dimension"
       - name: document_flow
+        description: "Document flow links, predecessor to successor (SAP VBFA style)"
       - name: eban
+        description: "Purchase requisitions (SAP EBAN)"
       - name: eina
+        description: "Purchasing info records (SAP EINA)"
       - name: ekko
+        description: "Purchase order headers (SAP EKKO)"
       - name: ekpo
+        description: "Purchase order items (SAP EKPO)"
       - name: equi
+        description: "Equipment / machines (SAP EQUI)"
       - name: exchange_rates
+        description: "Daily currency exchange rates"
       - name: kna1
+        description: "Customer master (SAP KNA1)"
       - name: lfa1
+        description: "Supplier master (SAP LFA1)"
       - name: likp
+        description: "Outbound delivery headers (SAP LIKP)"
       - name: lips
+        description: "Outbound delivery items (SAP LIPS)"
       - name: machine_downtime
+        description: "Machine downtime events"
       - name: mara
+        description: "Material master (SAP MARA)"
       - name: mard_snapshot
+        description: "Daily stock snapshot per material (SAP MARD)"
       - name: mkpf
+        description: "Material document headers (SAP MKPF)"
       - name: mpop_forecast
+        description: "Demand forecast per material and week (SAP MPOP)"
       - name: mseg
+        description: "Material document items / stock movements (SAP MSEG)"
       - name: planner_decision
+        description: "Planner decisions"
       - name: plan_params
+        description: "Planning parameters with validity ranges"
       - name: plpo
+        description: "Routing operations (SAP PLPO)"
       - name: price_conditions
+        description: "Sales price conditions with validity"
       - name: rbkp
+        description: "Supplier invoice headers (SAP RBKP)"
       - name: return
+        description: "Customer returns"
       - name: runs
+        description: "Simulation runs: BASE plus scenario branches and the change each one applies"
       - name: stpo
+        description: "Bill of materials items (SAP STPO)"
       - name: vbak
+        description: "Sales order headers (SAP VBAK)"
       - name: vbap
+        description: "Sales order items (SAP VBAP)"
       - name: vbep
+        description: "Sales order schedule lines (SAP VBEP)"
       - name: vbrk
+        description: "Billing document headers (SAP VBRK)"
       - name: vbrp
+        description: "Billing document items (SAP VBRP)"
       - name: vendor_payment
+        description: "Outgoing supplier payments"

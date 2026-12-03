@@ -1,4 +1,4 @@
-# Copy to ~/.dbt/profiles.yml (merge into your existing file). No secrets here: browser SSO login.
+# Copy to ~/.dbt/profiles.yml (merge into your existing file). No secrets in this file.
 nordwerk_p01:
   target: dev
   outputs:
@@ -6,8 +6,9 @@ nordwerk_p01:
       type: snowflake
       account: <ORG>-<ACCOUNT>        # e.g. the account shown in Snowsight (LH03793 locator is in your account URL)
       user: <YOUR_USER>
-      authenticator: externalbrowser
-      role: CLAUDE_ROLE               # needs CREATE SCHEMA/VIEW on P01_NORDWERK, SELECT on RAW
+      authenticator: externalbrowser  # needs SSO; without it (e.g. trial accounts) remove this line and use
+      # password: "{{ env_var('SNOWFLAKE_PASSWORD') }}"   # read from the environment, never stored here
+      role: CLAUDE_ROLE               # needs SELECT on RAW and CREATE SCHEMA on P01_NORDWERK (not granted yet)
       warehouse: <YOUR_WAREHOUSE>
       database: P01_NORDWERK
       schema: DBT_DEV                 # models land in DBT_DEV_STG etc.; existing STG views stay untouched

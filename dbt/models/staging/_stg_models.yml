@@ -1,0 +1,1209 @@
+version: 2
+
+models:
+  - name: stg_afko
+    description: >-
+      Production order headers (SAP AFKO). Typed from RAW.AFKO; one row per prod_order per scenario folder (_src_run_id).
+    tests:
+      - unique_combination:
+          arguments:
+            columns: [_src_run_id, prod_order]
+          config:
+            where: not _is_exact_duplicate
+    columns:
+      - name: prod_order
+        tests: [not_null]
+      - name: run_id
+        description: Run that produced the row (BASE for inherited history).
+        tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('stg_runs')
+                field: run_id
+      - name: _src_run_id
+        description: Scenario folder the row was loaded from (run id, or master for master data).
+        tests: [not_null]
+      - name: _row_hash
+        description: Hash of all typed business columns.
+      - name: _is_exact_duplicate
+        description: Second or later identical row within the same source file.
+        tests:
+          - is_false:
+              config: {severity: warn}
+      - name: _is_parent_copy
+        description: Inherited BASE history in a branch folder. Filter out when summing or comparing across runs.
+  - name: stg_afru
+    description: >-
+      Production order confirmations (SAP AFRU). Typed from RAW.AFRU; one row per conf_id per scenario folder (_src_run_id).
+    tests:
+      - unique_combination:
+          arguments:
+            columns: [_src_run_id, conf_id]
+          config:
+            where: not _is_exact_duplicate
+    columns:
+      - name: conf_id
+        tests: [not_null]
+      - name: run_id
+        description: Run that produced the row (BASE for inherited history).
+        tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('stg_runs')
+                field: run_id
+      - name: _src_run_id
+        description: Scenario folder the row was loaded from (run id, or master for master data).
+        tests: [not_null]
+      - name: _row_hash
+        description: Hash of all typed business columns.
+      - name: _is_exact_duplicate
+        description: Second or later identical row within the same source file.
+        tests:
+          - is_false:
+              config: {severity: warn}
+      - name: _is_parent_copy
+        description: Inherited BASE history in a branch folder. Filter out when summing or comparing across runs.
+      - name: _dq_negative_value
+        description: "Data-quality flag: minutes, yield or scrap quantity is negative."
+        tests:
+          - is_false:
+              config: {severity: warn}
+  - name: stg_cost_posting
+    description: >-
+      Cost postings (finance). Typed from RAW.COST_POSTING; one row per posting_id per scenario folder (_src_run_id).
+    tests:
+      - unique_combination:
+          arguments:
+            columns: [_src_run_id, posting_id]
+          config:
+            where: not _is_exact_duplicate
+    columns:
+      - name: posting_id
+        tests: [not_null]
+      - name: run_id
+        description: Run that produced the row (BASE for inherited history).
+        tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('stg_runs')
+                field: run_id
+      - name: _src_run_id
+        description: Scenario folder the row was loaded from (run id, or master for master data).
+        tests: [not_null]
+      - name: _row_hash
+        description: Hash of all typed business columns.
+      - name: _is_exact_duplicate
+        description: Second or later identical row within the same source file.
+        tests:
+          - is_false:
+              config: {severity: warn}
+      - name: _is_parent_copy
+        description: Inherited BASE history in a branch folder. Filter out when summing or comparing across runs.
+  - name: stg_credit_memo
+    description: >-
+      Credit memos to customers. Typed from RAW.CREDIT_MEMO; one row per credit_doc per scenario folder (_src_run_id).
+    tests:
+      - unique_combination:
+          arguments:
+            columns: [_src_run_id, credit_doc]
+          config:
+            where: not _is_exact_duplicate
+    columns:
+      - name: credit_doc
+        tests: [not_null]
+      - name: run_id
+        description: Run that produced the row (BASE for inherited history).
+        tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('stg_runs')
+                field: run_id
+      - name: _src_run_id
+        description: Scenario folder the row was loaded from (run id, or master for master data).
+        tests: [not_null]
+      - name: _row_hash
+        description: Hash of all typed business columns.
+      - name: _is_exact_duplicate
+        description: Second or later identical row within the same source file.
+        tests:
+          - is_false:
+              config: {severity: warn}
+      - name: _is_parent_copy
+        description: Inherited BASE history in a branch folder. Filter out when summing or comparing across runs.
+  - name: stg_crhd
+    description: >-
+      Work centers (SAP CRHD). Typed from RAW.CRHD; one row per work_center_id per scenario folder (_src_run_id).
+    tests:
+      - unique_combination:
+          arguments:
+            columns: [_src_run_id, work_center_id]
+          config:
+            where: not _is_exact_duplicate
+    columns:
+      - name: work_center_id
+        tests: [not_null]
+      - name: _src_run_id
+        description: Scenario folder the row was loaded from (run id, or master for master data).
+        tests: [not_null]
+      - name: _row_hash
+        description: Hash of all typed business columns.
+      - name: _is_exact_duplicate
+        description: Second or later identical row within the same source file.
+        tests:
+          - is_false:
+              config: {severity: warn}
+      - name: _is_parent_copy
+        description: Inherited BASE history in a branch folder. Filter out when summing or comparing across runs.
+  - name: stg_customer_payment
+    description: >-
+      Incoming customer payments. Typed from RAW.CUSTOMER_PAYMENT; one row per payment_doc per scenario folder (_src_run_id).
+    tests:
+      - unique_combination:
+          arguments:
+            columns: [_src_run_id, payment_doc]
+          config:
+            where: not _is_exact_duplicate
+    columns:
+      - name: payment_doc
+        tests: [not_null]
+      - name: run_id
+        description: Run that produced the row (BASE for inherited history).
+        tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('stg_runs')
+                field: run_id
+      - name: _src_run_id
+        description: Scenario folder the row was loaded from (run id, or master for master data).
+        tests: [not_null]
+      - name: _row_hash
+        description: Hash of all typed business columns.
+      - name: _is_exact_duplicate
+        description: Second or later identical row within the same source file.
+        tests:
+          - is_false:
+              config: {severity: warn}
+      - name: _is_parent_copy
+        description: Inherited BASE history in a branch folder. Filter out when summing or comparing across runs.
+      - name: _dq_missing_amount
+        description: "Data-quality flag: payment has no amount."
+        tests:
+          - is_false:
+              config: {severity: warn}
+  - name: stg_dim_date
+    description: >-
+      Calendar dimension. Typed from RAW.DIM_DATE; one row per date per scenario folder (_src_run_id).
+    tests:
+      - unique_combination:
+          arguments:
+            columns: [_src_run_id, date]
+          config:
+            where: not _is_exact_duplicate
+    columns:
+      - name: date
+        tests: [not_null]
+      - name: _src_run_id
+        description: Scenario folder the row was loaded from (run id, or master for master data).
+        tests: [not_null]
+      - name: _row_hash
+        description: Hash of all typed business columns.
+      - name: _is_exact_duplicate
+        description: Second or later identical row within the same source file.
+        tests:
+          - is_false:
+              config: {severity: warn}
+      - name: _is_parent_copy
+        description: Inherited BASE history in a branch folder. Filter out when summing or comparing across runs.
+  - name: stg_document_flow
+    description: >-
+      Document flow links, predecessor to successor (SAP VBFA style). Typed from RAW.DOCUMENT_FLOW; one row per pred_type, pred_doc, pred_item, succ_type, succ_doc, succ_item per scenario folder (_src_run_id).
+    tests:
+      - unique_combination:
+          arguments:
+            columns: [_src_run_id, pred_type, pred_doc, pred_item, succ_type, succ_doc, succ_item]
+          config:
+            where: not _is_exact_duplicate
+    columns:
+      - name: pred_type
+        tests: [not_null]
+      - name: pred_doc
+        tests: [not_null]
+      - name: pred_item
+        tests: [not_null]
+      - name: succ_type
+        tests: [not_null]
+      - name: succ_doc
+        tests: [not_null]
+      - name: succ_item
+        tests: [not_null]
+      - name: run_id
+        description: Run that produced the row (BASE for inherited history).
+        tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('stg_runs')
+                field: run_id
+      - name: _src_run_id
+        description: Scenario folder the row was loaded from (run id, or master for master data).
+        tests: [not_null]
+      - name: _row_hash
+        description: Hash of all typed business columns.
+      - name: _is_exact_duplicate
+        description: Second or later identical row within the same source file.
+        tests:
+          - is_false:
+              config: {severity: warn}
+      - name: _is_parent_copy
+        description: Inherited BASE history in a branch folder. Filter out when summing or comparing across runs.
+  - name: stg_eban
+    description: >-
+      Purchase requisitions (SAP EBAN). Typed from RAW.EBAN; one row per pr_id per scenario folder (_src_run_id).
+    tests:
+      - unique_combination:
+          arguments:
+            columns: [_src_run_id, pr_id]
+          config:
+            where: not _is_exact_duplicate
+    columns:
+      - name: pr_id
+        tests: [not_null]
+      - name: run_id
+        description: Run that produced the row (BASE for inherited history).
+        tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('stg_runs')
+                field: run_id
+      - name: _src_run_id
+        description: Scenario folder the row was loaded from (run id, or master for master data).
+        tests: [not_null]
+      - name: _row_hash
+        description: Hash of all typed business columns.
+      - name: _is_exact_duplicate
+        description: Second or later identical row within the same source file.
+        tests:
+          - is_false:
+              config: {severity: warn}
+      - name: _is_parent_copy
+        description: Inherited BASE history in a branch folder. Filter out when summing or comparing across runs.
+  - name: stg_eina
+    description: >-
+      Purchasing info records (SAP EINA). Typed from RAW.EINA; one row per sku_id per scenario folder (_src_run_id).
+    tests:
+      - unique_combination:
+          arguments:
+            columns: [_src_run_id, sku_id]
+          config:
+            where: not _is_exact_duplicate
+    columns:
+      - name: sku_id
+        tests: [not_null]
+      - name: _src_run_id
+        description: Scenario folder the row was loaded from (run id, or master for master data).
+        tests: [not_null]
+      - name: _row_hash
+        description: Hash of all typed business columns.
+      - name: _is_exact_duplicate
+        description: Second or later identical row within the same source file.
+        tests:
+          - is_false:
+              config: {severity: warn}
+      - name: _is_parent_copy
+        description: Inherited BASE history in a branch folder. Filter out when summing or comparing across runs.
+  - name: stg_ekko
+    description: >-
+      Purchase order headers (SAP EKKO). Typed from RAW.EKKO; one row per po_id per scenario folder (_src_run_id).
+    tests:
+      - unique_combination:
+          arguments:
+            columns: [_src_run_id, po_id]
+          config:
+            where: not _is_exact_duplicate
+    columns:
+      - name: po_id
+        tests: [not_null]
+      - name: run_id
+        description: Run that produced the row (BASE for inherited history).
+        tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('stg_runs')
+                field: run_id
+      - name: _src_run_id
+        description: Scenario folder the row was loaded from (run id, or master for master data).
+        tests: [not_null]
+      - name: _row_hash
+        description: Hash of all typed business columns.
+      - name: _is_exact_duplicate
+        description: Second or later identical row within the same source file.
+        tests:
+          - is_false:
+              config: {severity: warn}
+      - name: _is_parent_copy
+        description: Inherited BASE history in a branch folder. Filter out when summing or comparing across runs.
+  - name: stg_ekpo
+    description: >-
+      Purchase order items (SAP EKPO). Typed from RAW.EKPO; one row per po_id, item per scenario folder (_src_run_id).
+    tests:
+      - unique_combination:
+          arguments:
+            columns: [_src_run_id, po_id, item]
+          config:
+            where: not _is_exact_duplicate
+    columns:
+      - name: po_id
+        tests: [not_null]
+      - name: item
+        tests: [not_null]
+      - name: run_id
+        description: Run that produced the row (BASE for inherited history).
+        tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('stg_runs')
+                field: run_id
+      - name: _src_run_id
+        description: Scenario folder the row was loaded from (run id, or master for master data).
+        tests: [not_null]
+      - name: _row_hash
+        description: Hash of all typed business columns.
+      - name: _is_exact_duplicate
+        description: Second or later identical row within the same source file.
+        tests:
+          - is_false:
+              config: {severity: warn}
+      - name: _is_parent_copy
+        description: Inherited BASE history in a branch folder. Filter out when summing or comparing across runs.
+  - name: stg_equi
+    description: >-
+      Equipment / machines (SAP EQUI). Typed from RAW.EQUI; one row per machine_id per scenario folder (_src_run_id).
+    tests:
+      - unique_combination:
+          arguments:
+            columns: [_src_run_id, machine_id]
+          config:
+            where: not _is_exact_duplicate
+    columns:
+      - name: machine_id
+        tests: [not_null]
+      - name: _src_run_id
+        description: Scenario folder the row was loaded from (run id, or master for master data).
+        tests: [not_null]
+      - name: _row_hash
+        description: Hash of all typed business columns.
+      - name: _is_exact_duplicate
+        description: Second or later identical row within the same source file.
+        tests:
+          - is_false:
+              config: {severity: warn}
+      - name: _is_parent_copy
+        description: Inherited BASE history in a branch folder. Filter out when summing or comparing across runs.
+  - name: stg_exchange_rates
+    description: >-
+      Daily currency exchange rates. Typed from RAW.EXCHANGE_RATES; one row per date, from_currency, to_currency per scenario folder (_src_run_id).
+    tests:
+      - unique_combination:
+          arguments:
+            columns: [_src_run_id, date, from_currency, to_currency]
+          config:
+            where: not _is_exact_duplicate
+    columns:
+      - name: date
+        tests: [not_null]
+      - name: from_currency
+        tests: [not_null]
+      - name: to_currency
+        tests: [not_null]
+      - name: _src_run_id
+        description: Scenario folder the row was loaded from (run id, or master for master data).
+        tests: [not_null]
+      - name: _row_hash
+        description: Hash of all typed business columns.
+      - name: _is_exact_duplicate
+        description: Second or later identical row within the same source file.
+        tests:
+          - is_false:
+              config: {severity: warn}
+      - name: _is_parent_copy
+        description: Inherited BASE history in a branch folder. Filter out when summing or comparing across runs.
+  - name: stg_kna1
+    description: >-
+      Customer master (SAP KNA1). Typed from RAW.KNA1; one row per customer_id per scenario folder (_src_run_id).
+    tests:
+      - unique_combination:
+          arguments:
+            columns: [_src_run_id, customer_id]
+          config:
+            where: not _is_exact_duplicate
+    columns:
+      - name: customer_id
+        tests: [not_null]
+      - name: _src_run_id
+        description: Scenario folder the row was loaded from (run id, or master for master data).
+        tests: [not_null]
+      - name: _row_hash
+        description: Hash of all typed business columns.
+      - name: _is_exact_duplicate
+        description: Second or later identical row within the same source file.
+        tests:
+          - is_false:
+              config: {severity: warn}
+      - name: _is_parent_copy
+        description: Inherited BASE history in a branch folder. Filter out when summing or comparing across runs.
+      - name: _dq_duplicate_entity
+        description: "Data-quality flag: same customer name and city as an earlier customer_id."
+        tests:
+          - is_false:
+              config: {severity: warn}
+  - name: stg_lfa1
+    description: >-
+      Supplier master (SAP LFA1). Typed from RAW.LFA1; one row per supplier_id per scenario folder (_src_run_id).
+    tests:
+      - unique_combination:
+          arguments:
+            columns: [_src_run_id, supplier_id]
+          config:
+            where: not _is_exact_duplicate
+    columns:
+      - name: supplier_id
+        tests: [not_null]
+      - name: _src_run_id
+        description: Scenario folder the row was loaded from (run id, or master for master data).
+        tests: [not_null]
+      - name: _row_hash
+        description: Hash of all typed business columns.
+      - name: _is_exact_duplicate
+        description: Second or later identical row within the same source file.
+        tests:
+          - is_false:
+              config: {severity: warn}
+      - name: _is_parent_copy
+        description: Inherited BASE history in a branch folder. Filter out when summing or comparing across runs.
+  - name: stg_likp
+    description: >-
+      Outbound delivery headers (SAP LIKP). Typed from RAW.LIKP; one row per delivery per scenario folder (_src_run_id).
+    tests:
+      - unique_combination:
+          arguments:
+            columns: [_src_run_id, delivery]
+          config:
+            where: not _is_exact_duplicate
+    columns:
+      - name: delivery
+        tests: [not_null]
+      - name: run_id
+        description: Run that produced the row (BASE for inherited history).
+        tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('stg_runs')
+                field: run_id
+      - name: _src_run_id
+        description: Scenario folder the row was loaded from (run id, or master for master data).
+        tests: [not_null]
+      - name: _row_hash
+        description: Hash of all typed business columns.
+      - name: _is_exact_duplicate
+        description: Second or later identical row within the same source file.
+        tests:
+          - is_false:
+              config: {severity: warn}
+      - name: _is_parent_copy
+        description: Inherited BASE history in a branch folder. Filter out when summing or comparing across runs.
+      - name: _dq_invalid_time
+        description: "Data-quality flag: created_time is not a valid time of day."
+        tests:
+          - is_false:
+              config: {severity: warn}
+  - name: stg_lips
+    description: >-
+      Outbound delivery items (SAP LIPS). Typed from RAW.LIPS; one row per delivery, item per scenario folder (_src_run_id).
+    tests:
+      - unique_combination:
+          arguments:
+            columns: [_src_run_id, delivery, item]
+          config:
+            where: not _is_exact_duplicate
+    columns:
+      - name: delivery
+        tests: [not_null]
+      - name: item
+        tests: [not_null]
+      - name: run_id
+        description: Run that produced the row (BASE for inherited history).
+        tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('stg_runs')
+                field: run_id
+      - name: _src_run_id
+        description: Scenario folder the row was loaded from (run id, or master for master data).
+        tests: [not_null]
+      - name: _row_hash
+        description: Hash of all typed business columns.
+      - name: _is_exact_duplicate
+        description: Second or later identical row within the same source file.
+        tests:
+          - is_false:
+              config: {severity: warn}
+      - name: _is_parent_copy
+        description: Inherited BASE history in a branch folder. Filter out when summing or comparing across runs.
+      - name: _dq_date_sequence
+        description: "Data-quality flag: delivered before goods issue."
+        tests:
+          - is_false:
+              config: {severity: warn}
+  - name: stg_machine_downtime
+    description: >-
+      Machine downtime events. Typed from RAW.MACHINE_DOWNTIME; one row per event_id per scenario folder (_src_run_id).
+    tests:
+      - unique_combination:
+          arguments:
+            columns: [_src_run_id, event_id]
+          config:
+            where: not _is_exact_duplicate
+    columns:
+      - name: event_id
+        tests: [not_null]
+      - name: run_id
+        description: Run that produced the row (BASE for inherited history).
+        tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('stg_runs')
+                field: run_id
+      - name: _src_run_id
+        description: Scenario folder the row was loaded from (run id, or master for master data).
+        tests: [not_null]
+      - name: _row_hash
+        description: Hash of all typed business columns.
+      - name: _is_exact_duplicate
+        description: Second or later identical row within the same source file.
+        tests:
+          - is_false:
+              config: {severity: warn}
+      - name: _is_parent_copy
+        description: Inherited BASE history in a branch folder. Filter out when summing or comparing across runs.
+  - name: stg_mara
+    description: >-
+      Material master (SAP MARA). Typed from RAW.MARA; one row per sku_id per scenario folder (_src_run_id).
+    tests:
+      - unique_combination:
+          arguments:
+            columns: [_src_run_id, sku_id]
+          config:
+            where: not _is_exact_duplicate
+    columns:
+      - name: sku_id
+        tests: [not_null]
+      - name: _src_run_id
+        description: Scenario folder the row was loaded from (run id, or master for master data).
+        tests: [not_null]
+      - name: _row_hash
+        description: Hash of all typed business columns.
+      - name: _is_exact_duplicate
+        description: Second or later identical row within the same source file.
+        tests:
+          - is_false:
+              config: {severity: warn}
+      - name: _is_parent_copy
+        description: Inherited BASE history in a branch folder. Filter out when summing or comparing across runs.
+  - name: stg_mard_snapshot
+    description: >-
+      Daily stock snapshot per material (SAP MARD). Typed from RAW.MARD_SNAPSHOT; one row per snapshot_date, sku_id per scenario folder (_src_run_id).
+    tests:
+      - unique_combination:
+          arguments:
+            columns: [_src_run_id, snapshot_date, sku_id]
+          config:
+            where: not _is_exact_duplicate
+    columns:
+      - name: snapshot_date
+        tests: [not_null]
+      - name: sku_id
+        tests: [not_null]
+      - name: run_id
+        description: Run that produced the row (BASE for inherited history).
+        tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('stg_runs')
+                field: run_id
+      - name: _src_run_id
+        description: Scenario folder the row was loaded from (run id, or master for master data).
+        tests: [not_null]
+      - name: _row_hash
+        description: Hash of all typed business columns.
+      - name: _is_exact_duplicate
+        description: Second or later identical row within the same source file.
+        tests:
+          - is_false:
+              config: {severity: warn}
+      - name: _is_parent_copy
+        description: Inherited BASE history in a branch folder. Filter out when summing or comparing across runs.
+  - name: stg_mkpf
+    description: >-
+      Material document headers (SAP MKPF). Typed from RAW.MKPF; one row per mat_doc per scenario folder (_src_run_id).
+    tests:
+      - unique_combination:
+          arguments:
+            columns: [_src_run_id, mat_doc]
+          config:
+            where: not _is_exact_duplicate
+    columns:
+      - name: mat_doc
+        tests: [not_null]
+      - name: run_id
+        description: Run that produced the row (BASE for inherited history).
+        tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('stg_runs')
+                field: run_id
+      - name: _src_run_id
+        description: Scenario folder the row was loaded from (run id, or master for master data).
+        tests: [not_null]
+      - name: _row_hash
+        description: Hash of all typed business columns.
+      - name: _is_exact_duplicate
+        description: Second or later identical row within the same source file.
+        tests:
+          - is_false:
+              config: {severity: warn}
+      - name: _is_parent_copy
+        description: Inherited BASE history in a branch folder. Filter out when summing or comparing across runs.
+  - name: stg_mpop_forecast
+    description: >-
+      Demand forecast per material and week (SAP MPOP). Typed from RAW.MPOP_FORECAST; one row per forecast_run_id, sku_id, week_start per scenario folder (_src_run_id).
+    tests:
+      - unique_combination:
+          arguments:
+            columns: [_src_run_id, forecast_run_id, sku_id, week_start]
+          config:
+            where: not _is_exact_duplicate
+    columns:
+      - name: forecast_run_id
+        tests: [not_null]
+      - name: sku_id
+        tests: [not_null]
+      - name: week_start
+        tests: [not_null]
+      - name: run_id
+        description: Run that produced the row (BASE for inherited history).
+        tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('stg_runs')
+                field: run_id
+      - name: _src_run_id
+        description: Scenario folder the row was loaded from (run id, or master for master data).
+        tests: [not_null]
+      - name: _row_hash
+        description: Hash of all typed business columns.
+      - name: _is_exact_duplicate
+        description: Second or later identical row within the same source file.
+        tests:
+          - is_false:
+              config: {severity: warn}
+      - name: _is_parent_copy
+        description: Inherited BASE history in a branch folder. Filter out when summing or comparing across runs.
+  - name: stg_mseg
+    description: >-
+      Material document items / stock movements (SAP MSEG). Typed from RAW.MSEG; one row per mat_doc, item per scenario folder (_src_run_id).
+    tests:
+      - unique_combination:
+          arguments:
+            columns: [_src_run_id, mat_doc, item]
+          config:
+            where: not _is_exact_duplicate
+    columns:
+      - name: mat_doc
+        tests: [not_null]
+      - name: item
+        tests: [not_null]
+      - name: run_id
+        description: Run that produced the row (BASE for inherited history).
+        tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('stg_runs')
+                field: run_id
+      - name: _src_run_id
+        description: Scenario folder the row was loaded from (run id, or master for master data).
+        tests: [not_null]
+      - name: _row_hash
+        description: Hash of all typed business columns.
+      - name: _is_exact_duplicate
+        description: Second or later identical row within the same source file.
+        tests:
+          - is_false:
+              config: {severity: warn}
+      - name: _is_parent_copy
+        description: Inherited BASE history in a branch folder. Filter out when summing or comparing across runs.
+      - name: _dq_zero_quantity
+        description: "Data-quality flag: material movement with zero quantity."
+        tests:
+          - is_false:
+              config: {severity: warn}
+  - name: stg_planner_decision
+    description: >-
+      Planner decisions. Typed from RAW.PLANNER_DECISION; one row per decision_id per scenario folder (_src_run_id).
+    tests:
+      - unique_combination:
+          arguments:
+            columns: [_src_run_id, decision_id]
+          config:
+            where: not _is_exact_duplicate
+    columns:
+      - name: decision_id
+        tests: [not_null]
+      - name: run_id
+        description: Run that produced the row (BASE for inherited history).
+        tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('stg_runs')
+                field: run_id
+      - name: _src_run_id
+        description: Scenario folder the row was loaded from (run id, or master for master data).
+        tests: [not_null]
+      - name: _row_hash
+        description: Hash of all typed business columns.
+      - name: _is_exact_duplicate
+        description: Second or later identical row within the same source file.
+        tests:
+          - is_false:
+              config: {severity: warn}
+      - name: _is_parent_copy
+        description: Inherited BASE history in a branch folder. Filter out when summing or comparing across runs.
+  - name: stg_plan_params
+    description: >-
+      Planning parameters with validity ranges. Typed from RAW.PLAN_PARAMS; one row per scope, scope_id, param_name, valid_from per scenario folder (_src_run_id).
+    tests:
+      - unique_combination:
+          arguments:
+            columns: [_src_run_id, scope, scope_id, param_name, valid_from]
+          config:
+            where: not _is_exact_duplicate
+    columns:
+      - name: scope
+        tests: [not_null]
+      - name: scope_id
+        tests: [not_null]
+      - name: param_name
+        tests: [not_null]
+      - name: valid_from
+        tests: [not_null]
+      - name: run_id
+        description: Run that produced the row (BASE for inherited history).
+        tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('stg_runs')
+                field: run_id
+      - name: _src_run_id
+        description: Scenario folder the row was loaded from (run id, or master for master data).
+        tests: [not_null]
+      - name: _row_hash
+        description: Hash of all typed business columns.
+      - name: _is_exact_duplicate
+        description: Second or later identical row within the same source file.
+        tests:
+          - is_false:
+              config: {severity: warn}
+      - name: _is_parent_copy
+        description: Inherited BASE history in a branch folder. Filter out when summing or comparing across runs.
+  - name: stg_plpo
+    description: >-
+      Routing operations (SAP PLPO). Typed from RAW.PLPO; one row per sku_id, op_no per scenario folder (_src_run_id).
+    tests:
+      - unique_combination:
+          arguments:
+            columns: [_src_run_id, sku_id, op_no]
+          config:
+            where: not _is_exact_duplicate
+    columns:
+      - name: sku_id
+        tests: [not_null]
+      - name: op_no
+        tests: [not_null]
+      - name: _src_run_id
+        description: Scenario folder the row was loaded from (run id, or master for master data).
+        tests: [not_null]
+      - name: _row_hash
+        description: Hash of all typed business columns.
+      - name: _is_exact_duplicate
+        description: Second or later identical row within the same source file.
+        tests:
+          - is_false:
+              config: {severity: warn}
+      - name: _is_parent_copy
+        description: Inherited BASE history in a branch folder. Filter out when summing or comparing across runs.
+  - name: stg_price_conditions
+    description: >-
+      Sales price conditions with validity. Typed from RAW.PRICE_CONDITIONS; one row per sku_id, valid_from per scenario folder (_src_run_id).
+    tests:
+      - unique_combination:
+          arguments:
+            columns: [_src_run_id, sku_id, valid_from]
+          config:
+            where: not _is_exact_duplicate
+    columns:
+      - name: sku_id
+        tests: [not_null]
+      - name: valid_from
+        tests: [not_null]
+      - name: _src_run_id
+        description: Scenario folder the row was loaded from (run id, or master for master data).
+        tests: [not_null]
+      - name: _row_hash
+        description: Hash of all typed business columns.
+      - name: _is_exact_duplicate
+        description: Second or later identical row within the same source file.
+        tests:
+          - is_false:
+              config: {severity: warn}
+      - name: _is_parent_copy
+        description: Inherited BASE history in a branch folder. Filter out when summing or comparing across runs.
+  - name: stg_rbkp
+    description: >-
+      Supplier invoice headers (SAP RBKP). Typed from RAW.RBKP; one row per invoice_doc per scenario folder (_src_run_id).
+    tests:
+      - unique_combination:
+          arguments:
+            columns: [_src_run_id, invoice_doc]
+          config:
+            where: not _is_exact_duplicate
+    columns:
+      - name: invoice_doc
+        tests: [not_null]
+      - name: run_id
+        description: Run that produced the row (BASE for inherited history).
+        tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('stg_runs')
+                field: run_id
+      - name: _src_run_id
+        description: Scenario folder the row was loaded from (run id, or master for master data).
+        tests: [not_null]
+      - name: _row_hash
+        description: Hash of all typed business columns.
+      - name: _is_exact_duplicate
+        description: Second or later identical row within the same source file.
+        tests:
+          - is_false:
+              config: {severity: warn}
+      - name: _is_parent_copy
+        description: Inherited BASE history in a branch folder. Filter out when summing or comparing across runs.
+      - name: _dq_duplicate_doc
+        description: "Data-quality flag: invoice_doc repeated within the same run and file."
+        tests:
+          - is_false:
+              config: {severity: warn}
+  - name: stg_return
+    description: >-
+      Customer returns. Typed from RAW.RETURN; one row per return_doc per scenario folder (_src_run_id).
+    tests:
+      - unique_combination:
+          arguments:
+            columns: [_src_run_id, return_doc]
+          config:
+            where: not _is_exact_duplicate
+    columns:
+      - name: return_doc
+        tests: [not_null]
+      - name: run_id
+        description: Run that produced the row (BASE for inherited history).
+        tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('stg_runs')
+                field: run_id
+      - name: _src_run_id
+        description: Scenario folder the row was loaded from (run id, or master for master data).
+        tests: [not_null]
+      - name: _row_hash
+        description: Hash of all typed business columns.
+      - name: _is_exact_duplicate
+        description: Second or later identical row within the same source file.
+        tests:
+          - is_false:
+              config: {severity: warn}
+      - name: _is_parent_copy
+        description: Inherited BASE history in a branch folder. Filter out when summing or comparing across runs.
+  - name: stg_runs
+    description: >-
+      Simulation runs: BASE plus scenario branches and the change each one applies. Typed from RAW.RUNS; one row per run_id per scenario folder (_src_run_id).
+    tests:
+      - unique_combination:
+          arguments:
+            columns: [_src_run_id, run_id]
+          config:
+            where: not _is_exact_duplicate
+    columns:
+      - name: run_id
+        tests: [not_null]
+      - name: _src_run_id
+        description: Scenario folder the row was loaded from (run id, or master for master data).
+        tests: [not_null]
+      - name: _row_hash
+        description: Hash of all typed business columns.
+      - name: _is_exact_duplicate
+        description: Second or later identical row within the same source file.
+        tests:
+          - is_false:
+              config: {severity: warn}
+      - name: _is_parent_copy
+        description: Inherited BASE history in a branch folder. Filter out when summing or comparing across runs.
+  - name: stg_stpo
+    description: >-
+      Bill of materials items (SAP STPO). Typed from RAW.STPO; one row per parent_sku, component_sku per scenario folder (_src_run_id).
+    tests:
+      - unique_combination:
+          arguments:
+            columns: [_src_run_id, parent_sku, component_sku]
+          config:
+            where: not _is_exact_duplicate
+    columns:
+      - name: parent_sku
+        tests: [not_null]
+      - name: component_sku
+        tests: [not_null]
+      - name: _src_run_id
+        description: Scenario folder the row was loaded from (run id, or master for master data).
+        tests: [not_null]
+      - name: _row_hash
+        description: Hash of all typed business columns.
+      - name: _is_exact_duplicate
+        description: Second or later identical row within the same source file.
+        tests:
+          - is_false:
+              config: {severity: warn}
+      - name: _is_parent_copy
+        description: Inherited BASE history in a branch folder. Filter out when summing or comparing across runs.
+  - name: stg_vbak
+    description: >-
+      Sales order headers (SAP VBAK). Typed from RAW.VBAK; one row per sales_order per scenario folder (_src_run_id).
+    tests:
+      - unique_combination:
+          arguments:
+            columns: [_src_run_id, sales_order]
+          config:
+            where: not _is_exact_duplicate
+    columns:
+      - name: sales_order
+        tests: [not_null]
+      - name: run_id
+        description: Run that produced the row (BASE for inherited history).
+        tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('stg_runs')
+                field: run_id
+      - name: _src_run_id
+        description: Scenario folder the row was loaded from (run id, or master for master data).
+        tests: [not_null]
+      - name: _row_hash
+        description: Hash of all typed business columns.
+      - name: _is_exact_duplicate
+        description: Second or later identical row within the same source file.
+        tests:
+          - is_false:
+              config: {severity: warn}
+      - name: _is_parent_copy
+        description: Inherited BASE history in a branch folder. Filter out when summing or comparing across runs.
+  - name: stg_vbap
+    description: >-
+      Sales order items (SAP VBAP). Typed from RAW.VBAP; one row per sales_order, item per scenario folder (_src_run_id).
+    tests:
+      - unique_combination:
+          arguments:
+            columns: [_src_run_id, sales_order, item]
+          config:
+            where: not _is_exact_duplicate
+    columns:
+      - name: sales_order
+        tests: [not_null]
+      - name: item
+        tests: [not_null]
+      - name: run_id
+        description: Run that produced the row (BASE for inherited history).
+        tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('stg_runs')
+                field: run_id
+      - name: _src_run_id
+        description: Scenario folder the row was loaded from (run id, or master for master data).
+        tests: [not_null]
+      - name: _row_hash
+        description: Hash of all typed business columns.
+      - name: _is_exact_duplicate
+        description: Second or later identical row within the same source file.
+        tests:
+          - is_false:
+              config: {severity: warn}
+      - name: _is_parent_copy
+        description: Inherited BASE history in a branch folder. Filter out when summing or comparing across runs.
+  - name: stg_vbep
+    description: >-
+      Sales order schedule lines (SAP VBEP). Typed from RAW.VBEP; one row per sales_order, item, sched_line per scenario folder (_src_run_id).
+    tests:
+      - unique_combination:
+          arguments:
+            columns: [_src_run_id, sales_order, item, sched_line]
+          config:
+            where: not _is_exact_duplicate
+    columns:
+      - name: sales_order
+        tests: [not_null]
+      - name: item
+        tests: [not_null]
+      - name: sched_line
+        tests: [not_null]
+      - name: run_id
+        description: Run that produced the row (BASE for inherited history).
+        tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('stg_runs')
+                field: run_id
+      - name: _src_run_id
+        description: Scenario folder the row was loaded from (run id, or master for master data).
+        tests: [not_null]
+      - name: _row_hash
+        description: Hash of all typed business columns.
+      - name: _is_exact_duplicate
+        description: Second or later identical row within the same source file.
+        tests:
+          - is_false:
+              config: {severity: warn}
+      - name: _is_parent_copy
+        description: Inherited BASE history in a branch folder. Filter out when summing or comparing across runs.
+  - name: stg_vbrk
+    description: >-
+      Billing document headers (SAP VBRK). Typed from RAW.VBRK; one row per billing_doc per scenario folder (_src_run_id).
+    tests:
+      - unique_combination:
+          arguments:
+            columns: [_src_run_id, billing_doc]
+          config:
+            where: not _is_exact_duplicate
+    columns:
+      - name: billing_doc
+        tests: [not_null]
+      - name: run_id
+        description: Run that produced the row (BASE for inherited history).
+        tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('stg_runs')
+                field: run_id
+      - name: _src_run_id
+        description: Scenario folder the row was loaded from (run id, or master for master data).
+        tests: [not_null]
+      - name: _row_hash
+        description: Hash of all typed business columns.
+      - name: _is_exact_duplicate
+        description: Second or later identical row within the same source file.
+        tests:
+          - is_false:
+              config: {severity: warn}
+      - name: _is_parent_copy
+        description: Inherited BASE history in a branch folder. Filter out when summing or comparing across runs.
+      - name: _dq_date_sequence
+        description: "Data-quality flag: due date before billing date."
+        tests:
+          - is_false:
+              config: {severity: warn}
+  - name: stg_vbrp
+    description: >-
+      Billing document items (SAP VBRP). Typed from RAW.VBRP; one row per billing_doc, item per scenario folder (_src_run_id).
+    tests:
+      - unique_combination:
+          arguments:
+            columns: [_src_run_id, billing_doc, item]
+          config:
+            where: not _is_exact_duplicate
+    columns:
+      - name: billing_doc
+        tests: [not_null]
+      - name: item
+        tests: [not_null]
+      - name: run_id
+        description: Run that produced the row (BASE for inherited history).
+        tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('stg_runs')
+                field: run_id
+      - name: _src_run_id
+        description: Scenario folder the row was loaded from (run id, or master for master data).
+        tests: [not_null]
+      - name: _row_hash
+        description: Hash of all typed business columns.
+      - name: _is_exact_duplicate
+        description: Second or later identical row within the same source file.
+        tests:
+          - is_false:
+              config: {severity: warn}
+      - name: _is_parent_copy
+        description: Inherited BASE history in a branch folder. Filter out when summing or comparing across runs.
+  - name: stg_vendor_payment
+    description: >-
+      Outgoing supplier payments. Typed from RAW.VENDOR_PAYMENT; one row per payment_doc per scenario folder (_src_run_id).
+    tests:
+      - unique_combination:
+          arguments:
+            columns: [_src_run_id, payment_doc]
+          config:
+            where: not _is_exact_duplicate
+    columns:
+      - name: payment_doc
+        tests: [not_null]
+      - name: run_id
+        description: Run that produced the row (BASE for inherited history).
+        tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('stg_runs')
+                field: run_id
+      - name: _src_run_id
+        description: Scenario folder the row was loaded from (run id, or master for master data).
+        tests: [not_null]
+      - name: _row_hash
+        description: Hash of all typed business columns.
+      - name: _is_exact_duplicate
+        description: Second or later identical row within the same source file.
+        tests:
+          - is_false:
+              config: {severity: warn}
+      - name: _is_parent_copy
+        description: Inherited BASE history in a branch folder. Filter out when summing or comparing across runs.
