@@ -2,7 +2,7 @@
 
 # Data dictionary: marts
 
-The public interface of the warehouse (schema `MARTS` in prod). Every mart has an enforced contract: the columns and types below are guaranteed; a change that breaks them fails the build. Descriptions come from `metadata/glossary.yml`.
+The public interface of the warehouse (schema `PROD_MARTS`; `DEV_MARTS` in dev). Every mart has an enforced contract: the columns and types below are guaranteed; a change that breaks them fails the build. Descriptions come from `metadata/glossary.yml`.
 
 | Mart | Group | Columns | Description |
 |---|---|---|---|

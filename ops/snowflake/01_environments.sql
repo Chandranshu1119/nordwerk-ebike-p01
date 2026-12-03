@@ -2,10 +2,10 @@
 -- P01 Nordwerk: Snowflake environments (run once, as an admin).
 --
 --   RAW            source data, read-only for dbt; written only by P01_LOADER
---   dev            DBT_<USER>_STAGING / _INTERMEDIATE / _MARTS   (role P01_DEVELOPER)
---   ci             DBT_CI_PR_<n>_*, created and dropped by GitHub Actions (P01_DEVELOPER)
---   prod           STAGING / INTERMEDIATE / MARTS                (role P01_TRANSFORMER)
---   consumers      Power BI and analysts read MARTS only          (role P01_REPORTER)
+--   dev            DEV_STAGING / DEV_INTERMEDIATE / DEV_MARTS     (role P01_DEVELOPER)
+--   ci             CI_PR_<n>_*, created and dropped by GitHub Actions (P01_DEVELOPER)
+--   prod           PROD_STAGING / PROD_INTERMEDIATE / PROD_MARTS  (role P01_TRANSFORMER)
+--   consumers      Power BI and analysts read PROD_MARTS only     (role P01_REPORTER)
 --   OPS            pipeline audit log (load_raw)
 --
 -- Re-runnable: every statement is CREATE ... IF NOT EXISTS or a GRANT.
@@ -17,8 +17,8 @@ use role securityadmin;
 -- 1. Roles -------------------------------------------------------------------
 create role if not exists P01_LOADER      comment = 'Loads files from S3 into P01_NORDWERK.RAW';
 create role if not exists P01_DEVELOPER   comment = 'dbt dev and CI: reads RAW, builds personal and CI schemas';
-create role if not exists P01_TRANSFORMER comment = 'dbt prod: owns STAGING, INTERMEDIATE, MARTS';
-create role if not exists P01_REPORTER    comment = 'BI and analysts: read-only on MARTS';
+create role if not exists P01_TRANSFORMER comment = 'dbt prod: owns PROD_STAGING, PROD_INTERMEDIATE, PROD_MARTS';
+create role if not exists P01_REPORTER    comment = 'BI and analysts: read-only on PROD_MARTS';
 
 -- Role hierarchy: everything rolls up to SYSADMIN so admins keep control.
 grant role P01_LOADER      to role sysadmin;
@@ -68,23 +68,23 @@ grant usage on schema P01_NORDWERK.OPS to role P01_TRANSFORMER;
 grant select on future tables in schema P01_NORDWERK.OPS to role P01_DEVELOPER;
 grant select on future tables in schema P01_NORDWERK.OPS to role P01_TRANSFORMER;
 
--- Dev and CI: developers create their own schemas (DBT_<USER>_*, DBT_CI_PR_*).
+-- Dev and CI: developers create the DEV_* and CI_PR_* schemas.
 grant create schema on database P01_NORDWERK to role P01_DEVELOPER;
 
 -- 4. Prod schemas, owned by the transformer role ---------------------------------
-create schema if not exists P01_NORDWERK.STAGING      comment = 'dbt prod: typed staging views';
-create schema if not exists P01_NORDWERK.INTERMEDIATE comment = 'dbt prod: business logic views';
-create schema if not exists P01_NORDWERK.MARTS        comment = 'dbt prod: dimensions, facts and scenario KPIs';
-grant ownership on schema P01_NORDWERK.STAGING      to role P01_TRANSFORMER copy current grants;
-grant ownership on schema P01_NORDWERK.INTERMEDIATE to role P01_TRANSFORMER copy current grants;
-grant ownership on schema P01_NORDWERK.MARTS        to role P01_TRANSFORMER copy current grants;
+create schema if not exists P01_NORDWERK.PROD_STAGING      comment = 'dbt prod: typed staging views';
+create schema if not exists P01_NORDWERK.PROD_INTERMEDIATE comment = 'dbt prod: business logic views';
+create schema if not exists P01_NORDWERK.PROD_MARTS        comment = 'dbt prod: dimensions, facts and scenario KPIs';
+grant ownership on schema P01_NORDWERK.PROD_STAGING      to role P01_TRANSFORMER copy current grants;
+grant ownership on schema P01_NORDWERK.PROD_INTERMEDIATE to role P01_TRANSFORMER copy current grants;
+grant ownership on schema P01_NORDWERK.PROD_MARTS        to role P01_TRANSFORMER copy current grants;
 
--- Consumers see MARTS only, including tables dbt creates later.
-grant usage on schema P01_NORDWERK.MARTS to role P01_REPORTER;
-grant select on all tables in schema P01_NORDWERK.MARTS to role P01_REPORTER;
-grant select on future tables in schema P01_NORDWERK.MARTS to role P01_REPORTER;
-grant select on all views in schema P01_NORDWERK.MARTS to role P01_REPORTER;
-grant select on future views in schema P01_NORDWERK.MARTS to role P01_REPORTER;
+-- Consumers see PROD_MARTS only, including tables dbt creates later.
+grant usage on schema P01_NORDWERK.PROD_MARTS to role P01_REPORTER;
+grant select on all tables in schema P01_NORDWERK.PROD_MARTS to role P01_REPORTER;
+grant select on future tables in schema P01_NORDWERK.PROD_MARTS to role P01_REPORTER;
+grant select on all views in schema P01_NORDWERK.PROD_MARTS to role P01_REPORTER;
+grant select on future views in schema P01_NORDWERK.PROD_MARTS to role P01_REPORTER;
 
 -- 5. Service user for GitHub Actions (key pair, no password) ---------------------
 use role securityadmin;

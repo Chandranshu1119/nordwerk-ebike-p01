@@ -54,12 +54,12 @@ Strict layering: staging reads RAW, intermediate reads staging only, marts read 
 
 | Layer | Schema | Models |
 |---|---|---|
-| Seeds (reference data) | `STAGING` | `cost_types` (cost type -> cost group), `movement_types` (SAP movement type names) |
-| Intermediate (views) | `INTERMEDIATE` | `int_scenarios`, `int_sales_order_lines`, `int_delivery_items`, `int_billing_items`, `int_customer_payments`, `int_credit_memos`, `int_returns`, `int_purchase_order_lines`, `int_purchase_requisitions`, `int_vendor_payments`, `int_production_orders`, `int_work_center_daily`, `int_inventory_daily`, `int_goods_movements`, `int_demand_forecast_weekly`, `int_document_flow`, `int_cost_postings`, `int_calendar`, `int_materials`, `int_bill_of_materials`, `int_routing_operations`, `int_customers`, `int_suppliers`, `int_work_centers`, `int_exchange_rates` |
-| Marts: dimensions | `MARTS` | `dim_scenario`, `dim_date`, `dim_material`, `dim_bill_of_materials`, `dim_routing_operation`, `dim_customer`, `dim_supplier`, `dim_work_center`, `dim_exchange_rate` |
-| Marts: supply chain facts | `MARTS` | `fct_sales_order_lines`, `fct_delivery_items`, `fct_returns`, `fct_purchase_requisitions`, `fct_purchase_order_lines`, `fct_production_orders`, `fct_work_center_daily`, `fct_inventory_daily`, `fct_goods_movements`, `fct_demand_forecast_weekly`, `fct_document_flow` |
-| Marts: finance facts | `MARTS` | `fct_billing_items`, `fct_customer_payments`, `fct_credit_memos`, `fct_vendor_payments`, `fct_cost_postings` |
-| Marts: scenario KPIs | `MARTS` | `mart_scenario_kpis_monthly` (scenario x month), `mart_scenario_comparison` (scenario vs BASE) |
+| Seeds (reference data) | `<ENV>_STAGING` | `cost_types` (cost type -> cost group), `movement_types` (SAP movement type names) |
+| Intermediate (views) | `<ENV>_INTERMEDIATE` | `int_scenarios`, `int_sales_order_lines`, `int_delivery_items`, `int_billing_items`, `int_customer_payments`, `int_credit_memos`, `int_returns`, `int_purchase_order_lines`, `int_purchase_requisitions`, `int_vendor_payments`, `int_production_orders`, `int_work_center_daily`, `int_inventory_daily`, `int_goods_movements`, `int_demand_forecast_weekly`, `int_document_flow`, `int_cost_postings`, `int_calendar`, `int_materials`, `int_bill_of_materials`, `int_routing_operations`, `int_customers`, `int_suppliers`, `int_work_centers`, `int_exchange_rates` |
+| Marts: dimensions | `<ENV>_MARTS` | `dim_scenario`, `dim_date`, `dim_material`, `dim_bill_of_materials`, `dim_routing_operation`, `dim_customer`, `dim_supplier`, `dim_work_center`, `dim_exchange_rate` |
+| Marts: supply chain facts | `<ENV>_MARTS` | `fct_sales_order_lines`, `fct_delivery_items`, `fct_returns`, `fct_purchase_requisitions`, `fct_purchase_order_lines`, `fct_production_orders`, `fct_work_center_daily`, `fct_inventory_daily`, `fct_goods_movements`, `fct_demand_forecast_weekly`, `fct_document_flow` |
+| Marts: finance facts | `<ENV>_MARTS` | `fct_billing_items`, `fct_customer_payments`, `fct_credit_memos`, `fct_vendor_payments`, `fct_cost_postings` |
+| Marts: scenario KPIs | `<ENV>_MARTS` | `mart_scenario_kpis_monthly` (scenario x month), `mart_scenario_comparison` (scenario vs BASE) |
 
 **Scenario rule.** `scenario_id` is the run folder. Each folder holds a complete timeline (BASE history up to the 2025-10-15 fork, then the scenario's own rows), so within one scenario nothing is double counted. Every fact carries `scenario_id`; never sum across scenarios.
 
@@ -145,12 +145,12 @@ To add or change a table: edit the metadata, run `python scripts/generate_dbt_fr
 
 | Target | Schemas | Who builds it | Role |
 |---|---|---|---|
-| `dev` | `DBT_<NAME>_STAGING`, `_INTERMEDIATE`, `_MARTS` | each developer, from a laptop | `P01_DEVELOPER` |
-| `ci` | `DBT_CI_PR_<n>_*`, dropped after the run | GitHub Actions, on every pull request | `P01_DEVELOPER` |
-| `prod` | `STAGING`, `INTERMEDIATE`, `MARTS` | GitHub Actions, on merge to `main` | `P01_TRANSFORMER` |
+| `dev` | `DEV_STAGING`, `DEV_INTERMEDIATE`, `DEV_MARTS` | developers, from a laptop | `P01_DEVELOPER` |
+| `ci` | `CI_PR_<n>_STAGING` / `_INTERMEDIATE` / `_MARTS`, dropped after the run | GitHub Actions, on every pull request | `P01_DEVELOPER` |
+| `prod` | `PROD_STAGING`, `PROD_INTERMEDIATE`, `PROD_MARTS` | GitHub Actions, on merge to `main` | `P01_TRANSFORMER` |
 | `loader` | `RAW`, `OPS` | GitHub Actions, on demand | `P01_LOADER` |
 
-Power BI and analysts read `MARTS` through `P01_REPORTER` (read-only). Schema names come from `macros/generate_schema_name.sql`: prod uses the layer name, every other target prefixes its own schema, so nobody writes to prod from a laptop.
+Power BI and analysts read `PROD_MARTS` through `P01_REPORTER` (read-only). Schema names follow one rule, `<ENV>_<LAYER>`, from `macros/generate_schema_name.sql`; the environment is the target's schema in the profile (`DEV`, `PROD`, `CI_PR_<n>`). Only the deploy workflow's service user can write the `PROD_*` schemas.
 
 Workflows:
 
@@ -165,7 +165,7 @@ Workflows:
    openssl rsa -in p01_dbt_svc.p8 -pubout -out p01_dbt_svc.pub    # paste the body (no header lines)
    ```
 2. GitHub: create the environment `production` and add secrets `SNOWFLAKE_ACCOUNT`, `SNOWFLAKE_USER` (`P01_DBT_SVC`) and `SNOWFLAKE_PRIVATE_KEY` (contents of the `.p8` file). Then set the repository variable `SNOWFLAKE_ENABLED` to `true`; until then the Snowflake jobs are skipped and only the offline checks run.
-3. Optional cleanup: `ops/snowflake/02_cleanup_legacy.sql` drops the old `DBT_DEV_STG/INT/MARTS` schemas (and, once unused, the legacy `STG` views).
+3. Optional cleanup: `ops/snowflake/02_cleanup_legacy.sql` drops the schemas from earlier naming (`DBT_DEV_*`, `DBT_SHARMA_*`) and the legacy `STG` views.
 
 ### Open items before the first real load
 
@@ -177,8 +177,8 @@ Workflows:
 
 ```bash
 pip install -r requirements.txt
-cp dbt/profiles.yml.example ~/.dbt/profiles.yml   # merge into your file; set schema: DBT_<YOUR_NAME>
-cd dbt && dbt build                               # builds DBT_<YOUR_NAME>_STAGING / _INTERMEDIATE / _MARTS
+cp dbt/profiles.yml.example ~/.dbt/profiles.yml   # merge into your file (schema: DEV)
+cd dbt && dbt build                               # builds DEV_STAGING / DEV_INTERMEDIATE / DEV_MARTS
 ```
 
 Expected result: everything passes except warnings for the known data-quality flags listed above and supplier S99 (missing from the supplier master). Warnings report counts and do not fail the build.

@@ -124,7 +124,7 @@ def lineage_md(m):
 def dictionary_md(m):
     nodes, parents, by_layer = build(m)
     out = [NOTE, "# Data dictionary: marts\n\n",
-           "The public interface of the warehouse (schema `MARTS` in prod). Every mart has an enforced contract: ",
+           "The public interface of the warehouse (schema `PROD_MARTS`; `DEV_MARTS` in dev). Every mart has an enforced contract: ",
            "the columns and types below are guaranteed; a change that breaks them fails the build. ",
            "Descriptions come from `metadata/glossary.yml`.\n\n"]
     order = [("dimension", "Dimensions"), ("fact", "Facts"), ("scenario", "Scenario marts")]

@@ -1,5 +1,5 @@
 {#
-  Drop every schema of a CI run (DBT_CI_PR_<n>_*). Called by the CI workflow
+  Drop every schema of a CI run (CI_PR_<n>_*). Called by the CI workflow
   after the build, pass or fail. Refuses to run outside the ci target.
   dbt run-operation drop_ci_schemas --target ci
 #}
@@ -8,7 +8,7 @@
         {{ exceptions.raise_compiler_error("drop_ci_schemas only runs on the ci target") }}
     {% endif %}
     {% set prefix = target.schema | upper %}
-    {% if not prefix.startswith('DBT_CI_') %}
+    {% if not prefix.startswith('CI_PR_') %}
         {{ exceptions.raise_compiler_error("drop_ci_schemas: refusing to drop schemas for " ~ prefix) }}
     {% endif %}
     {% set schemas = run_query(

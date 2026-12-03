@@ -1,6 +1,6 @@
 # Pull request checks.
 #   validate: metadata is valid, generated staging files are current, project parses (no secrets needed)
-#   build:    full dbt build in throwaway schemas DBT_CI_PR_<n>_*, dropped afterwards
+#   build:    full dbt build in throwaway schemas CI_PR_<n>_*, dropped afterwards
 name: dbt CI
 
 on:
@@ -52,7 +52,7 @@ jobs:
       SNOWFLAKE_ACCOUNT: ${{ secrets.SNOWFLAKE_ACCOUNT }}
       SNOWFLAKE_USER: ${{ secrets.SNOWFLAKE_USER }}
       SNOWFLAKE_PRIVATE_KEY: ${{ secrets.SNOWFLAKE_PRIVATE_KEY }}
-      DBT_CI_SCHEMA: DBT_CI_PR_${{ github.event.pull_request.number }}
+      DBT_CI_SCHEMA: CI_PR_${{ github.event.pull_request.number }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5

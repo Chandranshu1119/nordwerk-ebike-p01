@@ -1,6 +1,6 @@
 # Production deploy: runs on every merge to main (and on demand).
 #   1. optional: load new raw files (metadata-driven load_raw, role P01_LOADER)
-#   2. dbt build --target prod      -> STAGING, INTERMEDIATE, MARTS
+#   2. dbt build --target prod      -> PROD_STAGING, PROD_INTERMEDIATE, PROD_MARTS
 #   3. dbt docs generate            -> kept as a build artifact
 # The "production" GitHub environment holds the secrets and can require an approval.
 name: dbt deploy (prod)

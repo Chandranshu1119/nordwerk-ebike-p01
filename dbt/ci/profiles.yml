@@ -12,7 +12,7 @@ nordwerk_p01:
       role: P01_DEVELOPER
       warehouse: P01_TRANSFORM_WH
       database: P01_NORDWERK
-      schema: "{{ env_var('DBT_CI_SCHEMA', 'DBT_CI') }}"   # DBT_CI_PR_<n>, set by the workflow
+      schema: "{{ env_var('DBT_CI_SCHEMA', 'CI') }}"   # CI_PR_<n>, set by the workflow
       threads: 8
       query_tag: dbt_ci
     prod:
@@ -23,7 +23,7 @@ nordwerk_p01:
       role: P01_TRANSFORMER
       warehouse: P01_TRANSFORM_WH
       database: P01_NORDWERK
-      schema: PROD          # not used for models: prod schemas are STAGING / INTERMEDIATE / MARTS
+      schema: PROD          # models land in PROD_STAGING / PROD_INTERMEDIATE / PROD_MARTS
       threads: 8
       query_tag: dbt_prod
     loader:

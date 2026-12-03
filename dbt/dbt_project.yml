@@ -38,9 +38,9 @@ seeds:
     +quote_columns: false
 
 # Environments (targets in profiles.yml):
-#   dev   personal schemas DBT_<USER>_<LAYER>, built from a laptop
-#   ci    DBT_CI_PR_<n>_<LAYER>, built and dropped by GitHub Actions on each pull request
-#   prod  STAGING / INTERMEDIATE / MARTS, built only by the deploy workflow (service user)
+#   dev   DEV_STAGING / DEV_INTERMEDIATE / DEV_MARTS, built from a laptop
+#   ci    CI_PR_<n>_<LAYER>, built and dropped by GitHub Actions on each pull request
+#   prod  PROD_STAGING / PROD_INTERMEDIATE / PROD_MARTS, built only by the deploy workflow (service user)
 
 vars:
   # Scenario the others are compared with.

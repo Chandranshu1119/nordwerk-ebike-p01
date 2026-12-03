@@ -12,6 +12,6 @@ nordwerk_p01:
       role: P01_DEVELOPER               # read RAW, create your own schemas (see ops/snowflake)
       warehouse: P01_TRANSFORM_WH
       database: P01_NORDWERK
-      schema: DBT_<YOUR_NAME>           # models land in DBT_<YOUR_NAME>_STAGING / _INTERMEDIATE / _MARTS
+      schema: DEV                       # models land in DEV_STAGING / DEV_INTERMEDIATE / DEV_MARTS
       threads: 4
       query_tag: dbt_dev
