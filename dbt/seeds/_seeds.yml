@@ -1,0 +1,32 @@
+version: 2
+
+seeds:
+  - name: cost_types
+    description: >-
+      Reference data: business grouping of every cost posting type. Add a row here when a
+      new cost type appears; the relationships test on int_cost_postings fails until you do.
+    config:
+      column_types:
+        cost_type: varchar
+        cost_group: varchar
+        description: varchar
+    columns:
+      - name: cost_type
+        tests: [unique, not_null]
+      - name: cost_group
+        tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: ['Service recovery', 'Quality', 'Inventory holding', 'Capacity', 'Variances']
+
+  - name: movement_types
+    description: Reference data - name and category of every SAP stock movement type in the extract.
+    config:
+      column_types:
+        movement_type: number(38,0)
+        movement_name: varchar
+        movement_category: varchar
+    columns:
+      - name: movement_type
+        tests: [unique, not_null]

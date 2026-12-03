@@ -30,8 +30,14 @@ jobs:
       - run: pip install -r ../requirements.txt
       - name: Metadata and generated staging are in sync
         run: python ../scripts/generate_dbt_from_metadata.py --check
+      - name: Mart docs match the glossary
+        run: python ../scripts/sync_mart_columns.py --check
       - name: Project parses
         run: dbt parse --profiles-dir ci --target ci
+      - name: Governance (layering, naming, docs, contracts, tests)
+        run: python ../scripts/check_project.py target/manifest.json
+      - name: Lineage docs are current
+        run: python ../scripts/generate_lineage_docs.py target/manifest.json --check
 
   build:
     needs: validate
@@ -54,7 +60,7 @@ jobs:
           python-version: "3.12"
           cache: pip
       - run: pip install -r ../requirements.txt
-      - name: dbt build (CI schemas)
+      - name: dbt build (CI schemas, unit tests included)
         run: dbt build --profiles-dir ci --target ci
       - name: Drop CI schemas
         if: always()

@@ -1,0 +1,65 @@
+version: 2
+
+# Downstream consumers: the end of the lineage graph.
+exposures:
+  - name: scenario_comparison_dashboard
+    label: Scenario comparison (Power BI)
+    type: dashboard
+    maturity: low            # planned; built on the public marts only
+    description: >-
+      Which planning lever pays off: OTIF, stock-outs, cash and margin after
+      operational cost for every scenario against BASE, with monthly trends.
+    owner:
+      name: Supply chain planning
+    depends_on:
+      - ref('mart_scenario_comparison')
+      - ref('mart_scenario_kpis_monthly')
+      - ref('dim_scenario')
+      - ref('dim_date')
+
+  - name: service_and_supply_dashboard
+    label: Service and supply drill-down (Power BI)
+    type: dashboard
+    maturity: low
+    description: >-
+      Order-line service (OTIF, delays), supplier on-time delivery, production
+      throughput, stock movements and stock-outs, returns, forecast accuracy and
+      document traceability, by customer, material, supplier and month.
+    owner:
+      name: Supply chain analytics
+    depends_on:
+      - ref('fct_sales_order_lines')
+      - ref('fct_delivery_items')
+      - ref('fct_purchase_order_lines')
+      - ref('fct_production_orders')
+      - ref('fct_inventory_daily')
+      - ref('fct_work_center_daily')
+      - ref('fct_goods_movements')
+      - ref('fct_returns')
+      - ref('fct_purchase_requisitions')
+      - ref('fct_demand_forecast_weekly')
+      - ref('fct_document_flow')
+      - ref('dim_customer')
+      - ref('dim_material')
+      - ref('dim_supplier')
+      - ref('dim_work_center')
+      - ref('dim_bill_of_materials')
+      - ref('dim_routing_operation')
+
+  - name: finance_dashboard
+    label: Revenue, cash and cost (Power BI)
+    type: dashboard
+    maturity: low
+    description: Revenue and gross margin, collections and payables (days to pay both ways), credit memos and operational cost by group.
+    owner:
+      name: Finance analytics
+    depends_on:
+      - ref('fct_billing_items')
+      - ref('fct_customer_payments')
+      - ref('fct_cost_postings')
+      - ref('fct_vendor_payments')
+      - ref('fct_credit_memos')
+      - ref('dim_customer')
+      - ref('dim_supplier')
+      - ref('dim_exchange_rate')
+      - ref('dim_scenario')

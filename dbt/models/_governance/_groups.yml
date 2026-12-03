@@ -1,0 +1,20 @@
+version: 2
+
+# Ownership of the public marts. Owners are teams, not people.
+groups:
+  - name: core
+    owner:
+      name: Data engineering
+    description: Shared dimensions (scenario, date, material, customer, supplier, work center).
+  - name: supply_chain
+    owner:
+      name: Supply chain analytics
+    description: Order-to-delivery, purchasing, production, capacity and inventory facts.
+  - name: finance
+    owner:
+      name: Finance analytics
+    description: Billing, collections and operational cost facts.
+  - name: scenario_planning
+    owner:
+      name: Supply chain planning
+    description: Scenario scorecards that compare each lever with BASE.

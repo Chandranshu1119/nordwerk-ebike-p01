@@ -82,8 +82,10 @@ joined as (
     inner join po_headers
         on  po_headers.scenario_id = po_lines.scenario_id
         and po_headers.po_id = po_lines.po_id
+    -- The info record belongs to one supplier; lines ordered from another supplier get no master lead time.
     left join info_records
-        on info_records.sku_id = po_lines.sku_id
+        on  info_records.sku_id = po_lines.sku_id
+        and info_records.supplier_id = po_headers.supplier_id
     left join invoices
         on  invoices.scenario_id = po_lines.scenario_id
         and invoices.po_id = po_lines.po_id

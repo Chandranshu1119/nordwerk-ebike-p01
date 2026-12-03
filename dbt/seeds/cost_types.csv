@@ -1,0 +1,12 @@
+cost_type,cost_group,description
+PENALTY,Service recovery,Late-delivery penalty credited to the customer
+RUSH_FREIGHT,Service recovery,Rush freight to recover a late customer delivery
+EXPEDITE_FREIGHT,Service recovery,Expedite freight paid to bring supplier deliveries forward
+RUSH_PREMIUM,Service recovery,Premium for rush production
+SCRAP,Quality,Production scrap
+RETURN_SCRAP,Quality,Scrapped customer returns
+HOLDING,Inventory holding,Cost of holding inventory
+EXTRA_SHIFT,Capacity,Extra shifts to add capacity
+PURCHASE_PRICE_VARIANCE,Variances,Purchase price variance against standard cost
+FX_DIFFERENCE,Variances,Exchange-rate differences
+INVENTORY_DIFFERENCE,Variances,Inventory count differences

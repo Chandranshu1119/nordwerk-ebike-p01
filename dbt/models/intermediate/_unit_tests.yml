@@ -1,0 +1,69 @@
+version: 2
+
+# Business rules tested on small, hand-made inputs (dbt unit tests).
+# They run in dev and CI builds; the prod deploy skips them.
+unit_tests:
+
+  - name: otif_counts_only_full_and_on_time_lines
+    description: >-
+      OTIF is true only when the full quantity arrived by the promise date. Rejected
+      lines and lines promised after the data window are not measured (NULL). Exact
+      duplicate delivery rows from the extract are ignored.
+    model: int_sales_order_lines
+    given:
+      - input: ref('stg_vbak')
+        rows:
+          - {_src_run_id: BASE, _is_exact_duplicate: false, sales_order: 1, order_date: '2026-01-01', customer_id: C1, rush_flag: 0, promo_flag: 0}
+      - input: ref('stg_vbap')
+        rows:
+          - {_src_run_id: BASE, _is_exact_duplicate: false, sales_order: 1, item: 10, sku_id: S1, qty: 10, offered_promise_date: '2026-01-10', requested_date: '2026-01-10'}
+          - {_src_run_id: BASE, _is_exact_duplicate: false, sales_order: 1, item: 20, sku_id: S1, qty: 10, offered_promise_date: '2026-01-10', requested_date: '2026-01-10'}
+          - {_src_run_id: BASE, _is_exact_duplicate: false, sales_order: 1, item: 30, sku_id: S1, qty: 10, offered_promise_date: '2026-01-10', requested_date: '2026-01-10'}
+          - {_src_run_id: BASE, _is_exact_duplicate: false, sales_order: 1, item: 40, sku_id: S1, qty: 10, offered_promise_date: '2026-01-10', requested_date: '2026-01-10', rejection_reason: Z1}
+          - {_src_run_id: BASE, _is_exact_duplicate: false, sales_order: 1, item: 50, sku_id: S1, qty: 10, offered_promise_date: '2026-12-15', requested_date: '2026-12-15'}
+      - input: ref('stg_vbep')
+        rows:
+          - {_src_run_id: BASE, _is_exact_duplicate: false, sales_order: 1, item: 10, confirmed_qty: 10, confirmed_date: '2026-01-09', atp_basis: STOCK}
+      - input: ref('stg_lips')
+        rows:
+          # on time, in full
+          - {_src_run_id: BASE, _is_exact_duplicate: false, delivery: 900, item: 1, sales_order: 1, so_item: 10, qty: 10, delivered_date: '2026-01-09'}
+          # exact duplicate of the row above: must not double the delivered quantity
+          - {_src_run_id: BASE, _is_exact_duplicate: true,  delivery: 900, item: 1, sales_order: 1, so_item: 10, qty: 10, delivered_date: '2026-01-09'}
+          # in full but late
+          - {_src_run_id: BASE, _is_exact_duplicate: false, delivery: 901, item: 1, sales_order: 1, so_item: 20, qty: 10, delivered_date: '2026-01-12'}
+          # on time but short
+          - {_src_run_id: BASE, _is_exact_duplicate: false, delivery: 902, item: 1, sales_order: 1, so_item: 30, qty: 6, delivered_date: '2026-01-08'}
+      - input: ref('int_scenarios')
+        rows:
+          - {scenario_id: BASE, data_end_date: '2026-10-31'}
+    expect:
+      rows:
+        - {sales_order: 1, item: 10, delivered_qty: 10, is_service_measured: true,  is_otif: true}
+        - {sales_order: 1, item: 20, delivered_qty: 10, is_service_measured: true,  is_otif: false}
+        - {sales_order: 1, item: 30, delivered_qty: 6,  is_service_measured: true,  is_otif: false}
+        - {sales_order: 1, item: 40, delivered_qty: 0,  is_service_measured: false, is_otif: null}
+        - {sales_order: 1, item: 50, delivered_qty: 0,  is_service_measured: false, is_otif: null}
+
+  - name: cost_types_map_to_groups_and_unknown_types_surface
+    description: >-
+      Cost groups come from the cost_types seed. A cost type missing from the seed
+      becomes 'Other' (and then fails the accepted_values test on the fact); master
+      rows and exact duplicates are excluded.
+    model: int_cost_postings
+    given:
+      - input: ref('stg_cost_posting')
+        rows:
+          - {_src_run_id: BASE,   _is_exact_duplicate: false, posting_id: P1, cost_type: PENALTY,  amount_eur: 100}
+          - {_src_run_id: B_CAP,  _is_exact_duplicate: false, posting_id: P2, cost_type: EXTRA_SHIFT, amount_eur: 50}
+          - {_src_run_id: BASE,   _is_exact_duplicate: false, posting_id: P3, cost_type: NEW_TYPE, amount_eur: 1}
+          - {_src_run_id: BASE,   _is_exact_duplicate: true,  posting_id: P1, cost_type: PENALTY,  amount_eur: 100}
+      - input: ref('cost_types')
+        rows:
+          - {cost_type: PENALTY,     cost_group: Service recovery}
+          - {cost_type: EXTRA_SHIFT, cost_group: Capacity}
+    expect:
+      rows:
+        - {scenario_id: BASE,  posting_id: P1, cost_group: Service recovery, amount_eur: 100}
+        - {scenario_id: B_CAP, posting_id: P2, cost_group: Capacity,         amount_eur: 50}
+        - {scenario_id: BASE,  posting_id: P3, cost_group: Other,            amount_eur: 1}

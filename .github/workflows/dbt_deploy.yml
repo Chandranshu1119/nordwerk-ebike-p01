@@ -42,14 +42,24 @@ jobs:
       - run: pip install -r ../requirements.txt
       - name: Metadata and generated staging are in sync
         run: python ../scripts/generate_dbt_from_metadata.py --check
+      - name: Governance gate
+        run: |
+          dbt parse --profiles-dir ci --target prod
+          python ../scripts/check_project.py target/manifest.json
       - name: Load raw files (metadata-driven)
         if: github.event_name == 'workflow_dispatch' && inputs.load_raw
         run: |
           dbt run-operation load_raw --args '{dry_run: false}' --profiles-dir ci --target loader
+      - name: Source freshness
+        # Warns (does not fail) when RAW was not loaded for 35 days.
+        run: dbt source freshness --profiles-dir ci --target prod
       - name: dbt build (prod)
-        run: dbt build --profiles-dir ci --target prod
-      - name: dbt docs
-        run: dbt docs generate --profiles-dir ci --target prod
+        # Unit tests run in CI on every pull request; prod builds and tests the data.
+        run: dbt build --profiles-dir ci --target prod --exclude-resource-type unit_test
+      - name: dbt docs (lineage site)
+        run: |
+          dbt docs generate --profiles-dir ci --target prod --static
+          mkdir -p site && cp target/static_index.html site/index.html
       - name: Keep artifacts
         if: always()
         uses: actions/upload-artifact@v4
@@ -61,3 +71,23 @@ jobs:
             dbt/target/catalog.json
             dbt/target/index.html
           retention-days: 30
+      - name: Publish docs to GitHub Pages
+        if: vars.PAGES_ENABLED == 'true'
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: dbt/site
+
+  docs:
+    # Serves the dbt docs (interactive lineage) on GitHub Pages once Pages is enabled.
+    needs: deploy
+    if: vars.SNOWFLAKE_ENABLED == 'true' && vars.PAGES_ENABLED == 'true'
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.pages.outputs.page_url }}
+    steps:
+      - id: pages
+        uses: actions/deploy-pages@v4

@@ -4,6 +4,8 @@ config-version: 2
 profile: nordwerk_p01
 model-paths: ["models"]
 macro-paths: ["macros"]
+seed-paths: ["seeds"]
+test-paths: ["tests"]
 target-path: "target"
 clean-targets: ["target", "dbt_packages"]
 models:
@@ -14,9 +16,26 @@ models:
     intermediate:
       +materialized: view
       +schema: intermediate
+      +access: protected        # building blocks: not for BI, may change without notice
     marts:
       +materialized: table
       +schema: marts
+      +access: public           # the interface for BI and other projects
+      +contract:
+        enforced: true          # column names and types are fixed in _marts.yml
+      core:
+        +group: core
+      supply_chain:
+        +group: supply_chain
+      finance:
+        +group: finance
+      scenario:
+        +group: scenario_planning
+
+seeds:
+  nordwerk_p01:
+    +schema: staging            # reference data sits next to the staging views
+    +quote_columns: false
 
 # Environments (targets in profiles.yml):
 #   dev   personal schemas DBT_<USER>_<LAYER>, built from a laptop

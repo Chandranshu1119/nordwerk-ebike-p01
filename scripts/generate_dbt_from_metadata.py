@@ -81,7 +81,7 @@ def sources_yml(meta):
         "description": src["description"],
         "database": src["database"],
         "schema": src["schema"],
-        "config": {"meta": {"load": meta["load"]}},
+        "config": {"loaded_at_field": src["loaded_at_field"], "freshness": src["freshness"], "meta": {"load": meta["load"]}},
         "tables": tables,
     }]}
     return HEADER + dump(doc)
@@ -118,7 +118,8 @@ def models_yml(meta):
             "name": f"stg_{t['name']}",
             "description": f"{t['description']}. Typed from {meta['source']['schema']}.{t['name'].upper()}; one row per {key} per scenario folder (_src_run_id).",
             "tests": [{"unique_combination": {"arguments": {"columns": ["_src_run_id"] + t["primary_key"]},
-                                              "config": {"where": "not _is_exact_duplicate"}}}],
+                                              "config": {"where": "not _is_exact_duplicate"}}},
+                      {"equal_row_count": {"arguments": {"compare_model": f"source('{meta['source']['name']}', '{t['name']}')"}}}],
             "columns": cols,
         })
     return HEADER + dump({"version": 2, "models": models})

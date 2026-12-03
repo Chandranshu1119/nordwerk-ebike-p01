@@ -161,6 +161,49 @@ capacity as (
 
 ),
 
+-- Forecast accuracy of finished goods (customer demand), by the month of the forecast week.
+forecast as (
+
+    select
+        scenario_id,
+        date_trunc('month', week_start)::date                   as month_start,
+        sum(forecast_qty)                                       as forecast_qty,
+        sum(ordered_qty)                                        as forecast_ordered_qty,
+        sum(forecast_abs_error_qty)                             as forecast_abs_error_qty
+    from {{ ref('fct_demand_forecast_weekly') }}
+    where is_independent_demand
+    group by 1, 2
+
+),
+
+-- Payments to suppliers, by payment month.
+payables as (
+
+    select
+        scenario_id,
+        date_trunc('month', payment_date)::date                 as month_start,
+        count(*)                                                as supplier_payments,
+        sum(amount_eur)                                         as paid_to_suppliers_eur,
+        sum(days_to_pay)                                        as supplier_days_to_pay_sum
+    from {{ ref('fct_vendor_payments') }}
+    group by 1, 2
+
+),
+
+-- Customer returns, by return month.
+returns as (
+
+    select
+        scenario_id,
+        date_trunc('month', return_date)::date                  as month_start,
+        count(*)                                                as return_lines,
+        sum(returned_qty)                                       as returned_qty,
+        sum(credit_amount_eur)                                  as return_credit_eur
+    from {{ ref('fct_returns') }}
+    group by 1, 2
+
+),
+
 joined as (
 
     select
@@ -210,7 +253,16 @@ joined as (
         coalesce(production.production_scrap_qty, 0)    as production_scrap_qty,
         coalesce(capacity.available_minutes, 0)         as available_minutes,
         coalesce(capacity.load_minutes, 0)              as load_minutes,
-        coalesce(capacity.downtime_minutes, 0)          as downtime_minutes
+        coalesce(capacity.downtime_minutes, 0)          as downtime_minutes,
+        coalesce(forecast.forecast_qty, 0)              as forecast_qty,
+        coalesce(forecast.forecast_ordered_qty, 0)      as forecast_ordered_qty,
+        coalesce(forecast.forecast_abs_error_qty, 0)    as forecast_abs_error_qty,
+        coalesce(payables.supplier_payments, 0)         as supplier_payments,
+        coalesce(payables.paid_to_suppliers_eur, 0)     as paid_to_suppliers_eur,
+        coalesce(payables.supplier_days_to_pay_sum, 0)  as supplier_days_to_pay_sum,
+        coalesce(returns.return_lines, 0)               as return_lines,
+        coalesce(returns.returned_qty, 0)               as returned_qty,
+        coalesce(returns.return_credit_eur, 0)          as return_credit_eur
     from spine
     left join service     on service.scenario_id = spine.scenario_id     and service.month_start = spine.month_start
     left join demand      on demand.scenario_id = spine.scenario_id      and demand.month_start = spine.month_start
@@ -221,6 +273,9 @@ joined as (
     left join supply      on supply.scenario_id = spine.scenario_id      and supply.month_start = spine.month_start
     left join production  on production.scenario_id = spine.scenario_id and production.month_start = spine.month_start
     left join capacity    on capacity.scenario_id = spine.scenario_id    and capacity.month_start = spine.month_start
+    left join forecast    on forecast.scenario_id = spine.scenario_id    and forecast.month_start = spine.month_start
+    left join payables    on payables.scenario_id = spine.scenario_id    and payables.month_start = spine.month_start
+    left join returns     on returns.scenario_id = spine.scenario_id     and returns.month_start = spine.month_start
 
 )
 
@@ -239,5 +294,8 @@ select
     {{ safe_ratio('actual_lead_days_sum', 'received_po_lines', 2) }}      as avg_supplier_lead_days,
     {{ safe_ratio('throughput_days_sum', 'finished_prod_orders', 2) }}    as avg_throughput_days,
     {{ safe_ratio('component_wait_days_sum', 'finished_prod_orders', 2) }} as avg_component_wait_days,
-    {{ safe_ratio('load_minutes', 'available_minutes') }}                 as capacity_utilization
+    {{ safe_ratio('load_minutes', 'available_minutes') }}                 as capacity_utilization,
+    -- Forecast accuracy = 1 - weighted absolute percentage error (WAPE).
+    1 - {{ safe_ratio('forecast_abs_error_qty', 'forecast_ordered_qty') }} as forecast_accuracy,
+    {{ safe_ratio('supplier_days_to_pay_sum', 'supplier_payments', 2) }}  as avg_supplier_days_to_pay
 from joined

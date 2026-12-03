@@ -1,205 +1,1981 @@
+# Mart contracts and documentation. Column descriptions come from metadata/glossary.yml
+# (scripts/sync_mart_columns.py); change them there. Data types are enforced (contract).
 version: 2
-
 models:
-  # ---------------------------------------------------------------- dimensions
-  - name: dim_scenario
-    description: Simulation scenarios. BASE is the as-is company; each branch applies one change (lever) from its branch_date.
-    columns:
-      - name: scenario_id
-        tests: [unique, not_null]
-
-  - name: dim_date
-    description: Calendar with month and working-day flags.
-    columns:
-      - name: calendar_date
-        tests: [unique, not_null]
-
-  - name: dim_material
-    description: Materials (finished bikes and spare parts, assemblies, purchased components) with current list price.
-    columns:
-      - name: sku_id
-        tests: [unique, not_null]
-
-  - name: dim_customer
-    description: Dealers and customers. is_possible_duplicate marks the same name and city under a second customer_id.
-    columns:
-      - name: customer_id
-        tests: [unique, not_null]
-
-  - name: dim_supplier
-    description: Suppliers. Note supplier S99 is used on purchase orders but is missing from the supplier master.
-    columns:
-      - name: supplier_id
-        tests: [unique, not_null]
-
-  - name: dim_work_center
-    description: Work centers with base capacity per working day.
-    columns:
-      - name: work_center_id
-        tests: [unique, not_null]
-
-  # ---------------------------------------------------------------- facts (read intermediate only)
-  - name: fct_sales_order_lines
-    description: Sales order lines with service outcome (on time, in full, OTIF). See int_sales_order_lines.
+- name: dim_scenario
+  description: Simulation scenarios. BASE is the as-is company; each branch applies one change (lever) from its branch_date.
+  columns:
+  - name: scenario_id
+    data_type: varchar
+    description: Simulation scenario (BASE or a branch). Never sum across scenarios.
     tests:
-      - unique_combination:
-          arguments:
-            columns: [scenario_id, sales_order, item]
-    columns:
-      - name: scenario_id
-        tests:
-          - relationships:
-              arguments: {to: ref('dim_scenario'), field: scenario_id}
-      - name: customer_id
-        tests:
-          - relationships:
-              arguments: {to: ref('dim_customer'), field: customer_id}
-      - name: sku_id
-        tests:
-          - relationships:
-              arguments: {to: ref('dim_material'), field: sku_id}
-
-  - name: fct_delivery_items
-    description: Outbound delivery items against the promise date. delay_days is recomputed from the dates.
+    - unique
+    - not_null
+  - name: parent_scenario_id
+    data_type: varchar
+    description: Scenario this branch was forked from.
+  - name: is_baseline
+    data_type: boolean
+    description: True for BASE, the scenario the others are compared with.
+  - name: branch_date
+    data_type: date
+    description: Date the scenario forks from BASE (null for BASE).
+  - name: comparison_start_date
+    data_type: date
+    description: Fork date used as the start of the comparison window for every scenario.
+  - name: change_id
+    data_type: varchar
+    description: Change request that defines the scenario lever.
+  - name: levers
+    data_type: varchar
+    description: Planning parameters the scenario changes.
+  - name: scenario_description
+    data_type: varchar
+    description: What the scenario changes, in words.
+  - name: data_start_date
+    data_type: date
+    description: First date in the data.
+  - name: data_end_date
+    data_type: date
+    description: Last date in the data.
+- name: dim_date
+  description: Calendar with month and working-day flags.
+  columns:
+  - name: calendar_date
+    data_type: date
+    description: Calendar date.
     tests:
-      - unique_combination:
-          arguments:
-            columns: [scenario_id, delivery, item]
-    columns:
-      - name: delivered_date
-        tests: [not_null]
-      - name: customer_id
-        tests:
-          - relationships:
-              arguments: {to: ref('dim_customer'), field: customer_id}
-
-  - name: fct_purchase_order_lines
-    description: Purchase order lines with supplier delivery performance. See int_purchase_order_lines.
+    - unique
+    - not_null
+  - name: year
+    data_type: number(38,0)
+    description: Calendar year.
+  - name: month
+    data_type: number(38,0)
+    description: Calendar month number (1-12).
+  - name: month_start
+    data_type: date
+    description: First day of the month.
+  - name: iso_week_start
+    data_type: date
+    description: Monday of the ISO week.
+  - name: weekday
+    data_type: number(38,0)
+    description: Day of week name.
+  - name: is_workday
+    data_type: boolean
+    description: True on plant working days.
+- name: dim_material
+  description: Materials (finished bikes and spare parts, assemblies, purchased components) with current list price.
+  columns:
+  - name: sku_id
+    data_type: varchar
+    description: Material (SKU) id.
     tests:
-      - unique_combination:
-          arguments:
-            columns: [scenario_id, po_id, item]
-    columns:
-      - name: supplier_id
-        tests:
-          - relationships:
-              arguments: {to: ref('dim_supplier'), field: supplier_id}
-              config:
-                severity: warn   # S99 is not in the supplier master (36 PO lines)
-      - name: sku_id
-        tests:
-          - relationships:
-              arguments: {to: ref('dim_material'), field: sku_id}
-
-  - name: fct_production_orders
-    description: Production orders with throughput, component wait and scrap. See int_production_orders.
+    - unique
+    - not_null
+  - name: material_description
+    data_type: varchar
+    description: Material description.
+  - name: material_type
+    data_type: varchar
+    description: SAP material type (FERT finished, HALB semi-finished, ROH purchased).
+  - name: material_type_name
+    data_type: varchar
+    description: Readable material type.
+  - name: procurement_type
+    data_type: varchar
+    description: SAP procurement type (E in-house, F purchased).
+  - name: procurement_type_name
+    data_type: varchar
+    description: Readable procurement type.
+  - name: product_family
+    data_type: varchar
+    description: Product family.
+  - name: uom
+    data_type: varchar
+    description: Unit of measure.
+  - name: std_cost_eur
+    data_type: number(38,6)
+    description: Standard cost per unit.
+  - name: master_list_price_eur
+    data_type: number(38,6)
+    description: List price in the material master.
+  - name: current_list_price_eur
+    data_type: number(38,6)
+    description: Latest list price from the price conditions.
+  - name: is_sellable
+    data_type: boolean
+    description: True if the material is sold to customers.
+  - name: is_spare_part
+    data_type: boolean
+    description: True if the material is a spare part.
+  - name: main_supplier_id
+    data_type: varchar
+    description: Default supplier of the material in the material master.
+  - name: moq_or_lot_size
+    data_type: number(38,0)
+    description: Minimum order quantity or production lot size.
+  - name: planned_lead_time_days_master
+    data_type: number(38,0)
+    description: Planned lead time in the material master.
+  - name: routing_group
+    data_type: varchar
+    description: Routing group used in production.
+  - name: low_level_code
+    data_type: number(38,0)
+    description: BOM low-level code (0 = finished good).
+- name: dim_customer
+  description: Dealers and customers. is_possible_duplicate marks the same name and city under a second customer_id.
+  columns:
+  - name: customer_id
+    data_type: varchar
+    description: Customer (dealer) id.
     tests:
-      - unique_combination:
-          arguments:
-            columns: [scenario_id, prod_order]
-    columns:
-      - name: sku_id
-        tests:
-          - relationships:
-              arguments: {to: ref('dim_material'), field: sku_id}
-
-  - name: fct_work_center_daily
-    description: Working-day capacity, downtime and load per work center.
+    - unique
+    - not_null
+  - name: customer_name
+    data_type: varchar
+    description: Customer name.
+  - name: city
+    data_type: varchar
+    description: City.
+  - name: region
+    data_type: varchar
+    description: Sales region (upper case).
+  - name: country
+    data_type: varchar
+    description: Country code.
+  - name: size_class
+    data_type: varchar
+    description: Customer size class.
+  - name: customer_since
+    data_type: number(38,0)
+    description: Year the customer relationship started.
+  - name: payment_terms_days
+    data_type: number(38,0)
+    description: Agreed payment terms.
+  - name: discount_pct
+    data_type: number(38,6)
+    description: Customer discount (fraction).
+  - name: requires_complete_delivery
+    data_type: boolean
+    description: True if the customer accepts only complete deliveries.
+  - name: carrier_days_base
+    data_type: number(38,0)
+    description: Standard carrier transit days to the customer.
+  - name: requested_lead_days_mean
+    data_type: number(38,0)
+    description: Average lead time the customer asks for.
+  - name: is_possible_duplicate
+    data_type: boolean
+    description: True if another customer_id has the same name and city.
+- name: dim_supplier
+  description: Suppliers. Note supplier S99 is used on purchase orders but is missing from the supplier master.
+  columns:
+  - name: supplier_id
+    data_type: varchar
+    description: Supplier id.
     tests:
-      - unique_combination:
-          arguments:
-            columns: [scenario_id, work_center_id, calendar_date]
-      - expression_is_true:
-          arguments:
-            expression: "available_minutes >= 0"
-          config:
-            severity: warn
-    columns:
-      - name: work_center_id
-        tests:
-          - relationships:
-              arguments: {to: ref('dim_work_center'), field: work_center_id}
-
-  - name: fct_inventory_daily
-    description: Daily stock position per material with stock-out flag.
+    - unique
+    - not_null
+  - name: supplier_name
+    data_type: varchar
+    description: Supplier name.
+  - name: supplied_category
+    data_type: varchar
+    description: What the supplier delivers.
+  - name: country
+    data_type: varchar
+    description: Country code.
+  - name: currency
+    data_type: varchar
+    description: Currency code.
+  - name: payment_terms_days
+    data_type: number(38,0)
+    description: Agreed payment terms.
+  - name: master_planned_delivery_days
+    data_type: number(38,0)
+    description: Planned delivery days from the supplier master or purchasing info record.
+- name: dim_work_center
+  description: Work centers with base capacity per working day.
+  columns:
+  - name: work_center_id
+    data_type: varchar
+    description: Work center id.
     tests:
-      - unique_combination:
-          arguments:
-            columns: [scenario_id, snapshot_date, sku_id]
-
-  - name: fct_billing_items
-    description: Billing items with revenue, standard cost of sales and gross margin.
+    - unique
+    - not_null
+  - name: work_center_name
+    data_type: varchar
+    description: Work center name.
+  - name: n_machines
+    data_type: number(38,0)
+    description: Machines in the work center.
+  - name: n_registered_machines
+    data_type: number(38,0)
+    description: Machines registered in the equipment master.
+  - name: minutes_per_machine_day
+    data_type: number(38,0)
+    description: Available minutes per machine and working day.
+  - name: base_capacity_minutes_per_day
+    data_type: number(38,0)
+    description: Machines x minutes per machine-day, before capacity factor.
+- name: dim_bill_of_materials
+  description: 'Bill of materials: components per material with quantity and standard cost per parent unit.'
+  tests:
+  - unique_combination:
+      arguments:
+        columns:
+        - parent_sku
+        - component_sku
+  columns:
+  - name: parent_sku
+    data_type: varchar
+    description: Material that is built.
     tests:
-      - unique_combination:
-          arguments:
-            columns: [scenario_id, billing_doc, item]
-      - expression_is_true:
-          arguments:
-            expression: "revenue_eur >= 0"
-    columns:
-      - name: billing_date
-        tests: [not_null]
-      - name: customer_id
-        tests:
-          - relationships:
-              arguments: {to: ref('dim_customer'), field: customer_id}
-
-  - name: fct_customer_payments
-    description: Customer payments with days to pay and days beyond terms.
+    - relationships:
+        arguments:
+          to: ref('dim_material')
+          field: sku_id
+  - name: parent_description
+    data_type: varchar
+    description: Description of the material that is built.
+  - name: component_sku
+    data_type: varchar
+    description: Component material.
     tests:
-      - unique_combination:
-          arguments:
-            columns: [scenario_id, payment_doc]
-    columns:
-      - name: billing_date
-        description: Invoice date; NULL would mean a payment without its invoice.
-        tests: [not_null]
-
-  - name: fct_cost_postings
-    description: >-
-      Operational cost postings. Single source for scenario costs; late-delivery
-      penalties equal the late-delivery credit memos, so do not add both.
+    - relationships:
+        arguments:
+          to: ref('dim_material')
+          field: sku_id
+  - name: component_description
+    data_type: varchar
+    description: Component description.
+  - name: component_material_type
+    data_type: varchar
+    description: Material type of the component.
+  - name: qty_per_parent
+    data_type: number(38,6)
+    description: Component quantity per parent unit.
+  - name: uom
+    data_type: varchar
+    description: Unit of measure.
+  - name: valid_from
+    data_type: date
+    description: Valid from date.
+  - name: component_cost_per_parent_eur
+    data_type: number(38,6)
+    description: Component standard cost per parent unit.
+- name: dim_routing_operation
+  description: Routing operations per material and the work center that runs them.
+  tests:
+  - unique_combination:
+      arguments:
+        columns:
+        - sku_id
+        - operation_no
+  columns:
+  - name: sku_id
+    data_type: varchar
+    description: Material (SKU) id.
     tests:
-      - unique_combination:
-          arguments:
-            columns: [scenario_id, posting_id]
-    columns:
-      - name: cost_group
-        tests:
-          - accepted_values:
-              arguments:
-                values: ['Service recovery', 'Quality', 'Inventory holding', 'Capacity', 'Variances']
-
-  # ---------------------------------------------------------------- scenario marts
-  - name: mart_scenario_kpis_monthly
-    description: >-
-      Scenario scorecard per month. Measures are additive numerator/denominator
-      pairs; *_rate and avg_* columns are the monthly values. Service is counted in
-      the month a line was promised for, demand in the order month, revenue in the
-      billing month, costs in the posting month, supplier performance in the
-      confirmed delivery month.
+    - relationships:
+        arguments:
+          to: ref('dim_material')
+          field: sku_id
+  - name: operation_no
+    data_type: varchar
+    description: Routing operation number.
+  - name: work_center_id
+    data_type: varchar
+    description: Work center id.
     tests:
-      - unique_combination:
-          arguments:
-            columns: [scenario_id, month_start]
-      - expression_is_true:
-          arguments:
-            expression: "otif_lines <= service_lines and on_time_lines <= service_lines and in_full_lines <= service_lines"
-
-  - name: mart_scenario_comparison
-    description: >-
-      One row per scenario over the comparison window (full months after the fork,
-      2025-11 to 2026-10), with every headline KPI and its change against BASE.
-      Start here to see which change helped.
+    - relationships:
+        arguments:
+          to: ref('dim_work_center')
+          field: work_center_id
+  - name: minutes_per_unit
+    data_type: number(38,0)
+    description: Machine minutes per unit.
+- name: dim_exchange_rate
+  description: Daily exchange rates (USD to EUR) used for supplier documents.
+  tests:
+  - unique_combination:
+      arguments:
+        columns:
+        - rate_date
+        - from_currency
+        - to_currency
+  columns:
+  - name: rate_date
+    data_type: date
+    description: Date of the exchange rate.
     tests:
-      - expression_is_true:
-          arguments:
-            expression: "window_months = 12"
-      - expression_is_true:
-          arguments:
-            expression: "otif_rate_vs_base = 0 and total_operational_cost_eur_vs_base = 0"
-          config:
-            where: "is_baseline"
-    columns:
-      - name: scenario_id
-        tests: [unique, not_null]
+    - not_null
+  - name: from_currency
+    data_type: varchar
+    description: Currency converted from.
+  - name: to_currency
+    data_type: varchar
+    description: Currency converted to.
+  - name: exchange_rate
+    data_type: number(38,6)
+    description: Exchange rate to euros.
+- name: fct_sales_order_lines
+  description: Sales order lines with service outcome (on time, in full, OTIF). See int_sales_order_lines.
+  tests:
+  - unique_combination:
+      arguments:
+        columns:
+        - scenario_id
+        - sales_order
+        - item
+  columns:
+  - name: scenario_id
+    data_type: varchar
+    description: Simulation scenario (BASE or a branch). Never sum across scenarios.
+    tests:
+    - relationships:
+        arguments:
+          to: ref('dim_scenario')
+          field: scenario_id
+  - name: sales_order
+    data_type: number(38,0)
+    description: Sales order number.
+  - name: item
+    data_type: number(38,0)
+    description: Line item number within the document.
+  - name: order_date
+    data_type: date
+    description: Date the order was placed.
+  - name: order_month
+    data_type: date
+    description: First day of the order month.
+  - name: customer_id
+    data_type: varchar
+    description: Customer (dealer) id.
+    tests:
+    - relationships:
+        arguments:
+          to: ref('dim_customer')
+          field: customer_id
+  - name: sku_id
+    data_type: varchar
+    description: Material (SKU) id.
+    tests:
+    - relationships:
+        arguments:
+          to: ref('dim_material')
+          field: sku_id
+  - name: order_type
+    data_type: varchar
+    description: Sales order type.
+  - name: is_rush_order
+    data_type: boolean
+    description: True for rush orders.
+  - name: is_promo_order
+    data_type: boolean
+    description: True for promotion orders.
+  - name: ordered_qty
+    data_type: number(38,0)
+    description: Ordered quantity.
+  - name: net_price_eur
+    data_type: number(38,6)
+    description: Net price per unit.
+  - name: order_value_eur
+    data_type: number(38,6)
+    description: Ordered quantity x net price.
+  - name: requested_date
+    data_type: date
+    description: Delivery date the customer asked for.
+  - name: promise_date
+    data_type: date
+    description: Delivery date promised to the customer.
+  - name: promise_month
+    data_type: date
+    description: First day of the month the line was promised for.
+  - name: requested_lead_days
+    data_type: number(38,0)
+    description: Days from order to requested date.
+  - name: promised_lead_days
+    data_type: number(38,0)
+    description: Days from order to promise date.
+  - name: is_rejected
+    data_type: boolean
+    description: True if the line was rejected.
+  - name: rejection_reason
+    data_type: varchar
+    description: Reason the line was rejected.
+  - name: lost_qty
+    data_type: number(38,0)
+    description: Quantity lost (not confirmed).
+  - name: confirmed_qty
+    data_type: number(38,0)
+    description: Quantity confirmed on schedule lines.
+  - name: cancelled_qty
+    data_type: number(38,0)
+    description: Quantity cancelled on schedule lines.
+  - name: needs_replenishment
+    data_type: boolean
+    description: True if any schedule line was confirmed against replenishment, not stock.
+  - name: n_deliveries
+    data_type: number(38,0)
+    description: Number of deliveries for the line.
+  - name: delivered_qty
+    data_type: number(38,0)
+    description: Quantity delivered (or, for production orders, produced).
+  - name: undelivered_qty
+    data_type: number(38,0)
+    description: Ordered minus delivered quantity.
+  - name: first_delivered_date
+    data_type: date
+    description: First delivery date.
+  - name: last_delivered_date
+    data_type: date
+    description: Last delivery date.
+  - name: delivery_delay_days
+    data_type: number(38,0)
+    description: Days from promise date to last delivery (negative = early).
+  - name: is_in_full
+    data_type: boolean
+    description: True if the full ordered quantity was delivered.
+  - name: is_delivered_on_time
+    data_type: boolean
+    description: True if the last delivery arrived by the promise date.
+  - name: is_delivered_by_request
+    data_type: boolean
+    description: True if the last delivery arrived by the requested date.
+  - name: is_service_measured
+    data_type: boolean
+    description: True for accepted lines promised inside the data window; the OTIF population.
+  - name: is_otif
+    data_type: boolean
+    description: On time and in full. Null when the line is not measured.
+- name: fct_delivery_items
+  description: Outbound delivery items against the promise date. delay_days is recomputed from the dates.
+  tests:
+  - unique_combination:
+      arguments:
+        columns:
+        - scenario_id
+        - delivery
+        - item
+  columns:
+  - name: scenario_id
+    data_type: varchar
+    description: Simulation scenario (BASE or a branch). Never sum across scenarios.
+  - name: delivery
+    data_type: number(38,0)
+    description: Outbound delivery number.
+  - name: item
+    data_type: number(38,0)
+    description: Line item number within the document.
+  - name: sales_order
+    data_type: number(38,0)
+    description: Sales order number.
+  - name: so_item
+    data_type: number(38,0)
+    description: Sales order item the delivery item fulfils.
+  - name: customer_id
+    data_type: varchar
+    description: Customer (dealer) id.
+    tests:
+    - relationships:
+        arguments:
+          to: ref('dim_customer')
+          field: customer_id
+  - name: sku_id
+    data_type: varchar
+    description: Material (SKU) id.
+  - name: delivered_qty
+    data_type: number(38,0)
+    description: Quantity delivered (or, for production orders, produced).
+  - name: promise_date
+    data_type: date
+    description: Delivery date promised to the customer.
+  - name: goods_issue_date
+    data_type: date
+    description: Date the goods left the plant.
+  - name: delivered_date
+    data_type: date
+    description: Date the goods arrived at the customer.
+    tests:
+    - not_null
+  - name: delivered_month
+    data_type: date
+    description: First day of the delivery month.
+  - name: is_express
+    data_type: boolean
+    description: True for express deliveries.
+  - name: transit_days
+    data_type: number(38,0)
+    description: Days from goods issue to delivery.
+  - name: delay_days
+    data_type: number(38,0)
+    description: Days from promise date to delivery (negative = early).
+  - name: is_on_time
+    data_type: boolean
+    description: True if delivered by the promise date.
+  - name: has_date_sequence_issue
+    data_type: boolean
+    description: Data-quality flag - delivered before goods issue.
+- name: fct_purchase_order_lines
+  description: Purchase order lines with supplier delivery performance. See int_purchase_order_lines.
+  tests:
+  - unique_combination:
+      arguments:
+        columns:
+        - scenario_id
+        - po_id
+        - item
+  columns:
+  - name: scenario_id
+    data_type: varchar
+    description: Simulation scenario (BASE or a branch). Never sum across scenarios.
+  - name: po_id
+    data_type: varchar
+    description: Purchase order number.
+  - name: item
+    data_type: number(38,0)
+    description: Line item number within the document.
+  - name: po_date
+    data_type: date
+    description: Purchase order date.
+  - name: po_month
+    data_type: date
+    description: First day of the purchase order month.
+  - name: supplier_id
+    data_type: varchar
+    description: Supplier id.
+    tests:
+    - relationships:
+        arguments:
+          to: ref('dim_supplier')
+          field: supplier_id
+        config:
+          severity: warn
+  - name: sku_id
+    data_type: varchar
+    description: Material (SKU) id.
+    tests:
+    - relationships:
+        arguments:
+          to: ref('dim_material')
+          field: sku_id
+  - name: ordered_qty
+    data_type: number(38,0)
+    description: Ordered quantity.
+  - name: currency
+    data_type: varchar
+    description: Currency code.
+  - name: net_price_eur
+    data_type: number(38,6)
+    description: Net price per unit.
+  - name: line_value_eur
+    data_type: number(38,6)
+    description: Ordered quantity x net price.
+  - name: master_planned_delivery_days
+    data_type: number(38,0)
+    description: Planned delivery days from the supplier master or purchasing info record.
+  - name: confirmed_delivery_date
+    data_type: date
+    description: Delivery date confirmed by the supplier.
+  - name: confirmed_delivery_month
+    data_type: date
+    description: First day of the month the supplier confirmed delivery for.
+  - name: confirmed_lead_days
+    data_type: number(38,0)
+    description: Days from order to confirmed delivery.
+  - name: received_qty
+    data_type: number(38,0)
+    description: Quantity received.
+  - name: first_receipt_date
+    data_type: date
+    description: First goods receipt date.
+  - name: last_receipt_date
+    data_type: date
+    description: Last goods receipt date.
+  - name: is_received
+    data_type: boolean
+    description: True if goods were received.
+  - name: actual_lead_days
+    data_type: number(38,0)
+    description: Days from order to first receipt.
+  - name: receipt_delay_days
+    data_type: number(38,0)
+    description: Days from confirmed date to first receipt (negative = early).
+  - name: is_received_on_time
+    data_type: boolean
+    description: True if first received by the confirmed date.
+  - name: is_received_in_full
+    data_type: boolean
+    description: True if the full ordered quantity was received.
+  - name: is_expedited
+    data_type: boolean
+    description: True if the order was expedited.
+  - name: n_expedite_decisions
+    data_type: number(38,0)
+    description: Planner decisions to expedite.
+  - name: n_accept_delay_decisions
+    data_type: number(38,0)
+    description: Planner decisions to accept a delay.
+  - name: expedite_freight_eur
+    data_type: number(38,6)
+    description: Expedite freight cost from planner decisions.
+  - name: n_invoices
+    data_type: number(38,0)
+    description: Number of supplier invoices.
+  - name: invoiced_amount_eur
+    data_type: number(38,6)
+    description: Invoiced amount.
+  - name: has_blocked_invoice
+    data_type: boolean
+    description: True if any supplier invoice was blocked.
+- name: fct_production_orders
+  description: Production orders with throughput, component wait and scrap. See int_production_orders.
+  tests:
+  - unique_combination:
+      arguments:
+        columns:
+        - scenario_id
+        - prod_order
+  columns:
+  - name: scenario_id
+    data_type: varchar
+    description: Simulation scenario (BASE or a branch). Never sum across scenarios.
+  - name: prod_order
+    data_type: number(38,0)
+    description: Production order number.
+  - name: sku_id
+    data_type: varchar
+    description: Material (SKU) id.
+    tests:
+    - relationships:
+        arguments:
+          to: ref('dim_material')
+          field: sku_id
+  - name: status
+    data_type: varchar
+    description: Document status.
+  - name: is_finished
+    data_type: boolean
+    description: True if the production order is finished.
+  - name: created_date
+    data_type: date
+    description: Date the order was created.
+  - name: release_date
+    data_type: date
+    description: Date the order was released to the shop floor.
+  - name: finish_date
+    data_type: date
+    description: Date the order finished.
+  - name: finish_month
+    data_type: date
+    description: First day of the month the production order finished.
+  - name: planned_qty
+    data_type: number(38,0)
+    description: Planned quantity.
+  - name: delivered_qty
+    data_type: number(38,0)
+    description: Quantity delivered (or, for production orders, produced).
+  - name: scrap_qty
+    data_type: number(38,0)
+    description: Scrapped quantity.
+  - name: planned_lead_days
+    data_type: number(38,0)
+    description: Planned lead time (changed by the LT scenarios).
+  - name: release_wait_days
+    data_type: number(38,0)
+    description: Days from creation to release (mostly waiting for components).
+  - name: component_wait_days
+    data_type: number(38,0)
+    description: Days the order waited for components.
+  - name: throughput_days
+    data_type: number(38,0)
+    description: Days from release to finish (shop-floor time).
+  - name: order_lead_days
+    data_type: number(38,0)
+    description: Days from creation to finish.
+  - name: is_priority
+    data_type: boolean
+    description: True for priority orders.
+  - name: is_rush
+    data_type: boolean
+    description: True if the order was created for a rush sales order.
+  - name: blocking_skus
+    data_type: varchar
+    description: Components that blocked the release.
+  - name: n_work_centers
+    data_type: number(38,0)
+    description: Work centers the order passed through.
+  - name: confirmed_minutes
+    data_type: number(38,0)
+    description: Machine minutes confirmed.
+- name: fct_work_center_daily
+  description: Working-day capacity, downtime and load per work center.
+  tests:
+  - unique_combination:
+      arguments:
+        columns:
+        - scenario_id
+        - work_center_id
+        - calendar_date
+  - expression_is_true:
+      arguments:
+        expression: available_minutes >= 0
+      config:
+        severity: warn
+  columns:
+  - name: scenario_id
+    data_type: varchar
+    description: Simulation scenario (BASE or a branch). Never sum across scenarios.
+  - name: work_center_id
+    data_type: varchar
+    description: Work center id.
+    tests:
+    - relationships:
+        arguments:
+          to: ref('dim_work_center')
+          field: work_center_id
+  - name: calendar_date
+    data_type: date
+    description: Calendar date.
+  - name: month_start
+    data_type: date
+    description: First day of the month.
+  - name: capacity_factor
+    data_type: number(38,4)
+    description: Capacity multiplier from the planning parameters (1 = normal).
+  - name: capacity_minutes
+    data_type: number(38,4)
+    description: Machines x minutes per machine-day x capacity factor.
+  - name: downtime_minutes
+    data_type: number(38,0)
+    description: Downtime minutes.
+  - name: unplanned_downtime_minutes
+    data_type: number(38,0)
+    description: Unplanned downtime minutes.
+  - name: available_minutes
+    data_type: number(38,4)
+    description: Capacity minus downtime.
+  - name: load_minutes
+    data_type: number(38,0)
+    description: Confirmed production minutes.
+  - name: utilization
+    data_type: number(38,4)
+    description: Load minutes / available minutes.
+  - name: yield_qty
+    data_type: number(38,0)
+    description: Good quantity produced.
+  - name: scrap_qty
+    data_type: number(38,0)
+    description: Scrapped quantity.
+- name: fct_inventory_daily
+  description: Daily stock position per material with stock-out flag.
+  tests:
+  - unique_combination:
+      arguments:
+        columns:
+        - scenario_id
+        - snapshot_date
+        - sku_id
+  columns:
+  - name: scenario_id
+    data_type: varchar
+    description: Simulation scenario (BASE or a branch). Never sum across scenarios.
+  - name: snapshot_date
+    data_type: date
+    description: Stock snapshot date.
+  - name: month_start
+    data_type: date
+    description: First day of the month.
+  - name: sku_id
+    data_type: varchar
+    description: Material (SKU) id.
+  - name: material_type
+    data_type: varchar
+    description: SAP material type (FERT finished, HALB semi-finished, ROH purchased).
+  - name: is_finished_good
+    data_type: boolean
+    description: True for finished goods (material type FERT).
+  - name: on_hand_qty
+    data_type: number(38,6)
+    description: Stock on hand.
+  - name: stock_value_eur
+    data_type: number(38,6)
+    description: Stock value.
+  - name: open_sales_qty
+    data_type: number(38,0)
+    description: Open customer order quantity.
+  - name: open_supply_qty
+    data_type: number(38,0)
+    description: Open supply (purchase and production) quantity.
+  - name: backlog_qty
+    data_type: number(38,6)
+    description: Open customer quantity not covered by stock.
+  - name: is_stockout
+    data_type: boolean
+    description: True if nothing is on hand while customer orders are open.
+- name: fct_billing_items
+  description: Billing items with revenue, standard cost of sales and gross margin.
+  tests:
+  - unique_combination:
+      arguments:
+        columns:
+        - scenario_id
+        - billing_doc
+        - item
+  - expression_is_true:
+      arguments:
+        expression: revenue_eur >= 0
+  columns:
+  - name: scenario_id
+    data_type: varchar
+    description: Simulation scenario (BASE or a branch). Never sum across scenarios.
+  - name: billing_doc
+    data_type: number(38,0)
+    description: Billing document (invoice) number.
+  - name: item
+    data_type: number(38,0)
+    description: Line item number within the document.
+  - name: billing_date
+    data_type: date
+    description: Invoice date.
+    tests:
+    - not_null
+  - name: billing_month
+    data_type: date
+    description: First day of the billing month.
+  - name: due_date
+    data_type: date
+    description: Invoice due date.
+  - name: customer_id
+    data_type: varchar
+    description: Customer (dealer) id.
+    tests:
+    - relationships:
+        arguments:
+          to: ref('dim_customer')
+          field: customer_id
+  - name: sku_id
+    data_type: varchar
+    description: Material (SKU) id.
+  - name: delivery
+    data_type: number(38,0)
+    description: Outbound delivery number.
+  - name: delivery_item
+    data_type: number(38,0)
+    description: Delivery item billed by this billing item.
+  - name: billed_qty
+    data_type: number(38,0)
+    description: Billed quantity.
+  - name: revenue_eur
+    data_type: number(38,6)
+    description: Net billed revenue.
+  - name: unit_std_cost_eur
+    data_type: number(38,6)
+    description: Standard cost per unit at billing.
+  - name: cost_of_sales_eur
+    data_type: number(38,6)
+    description: Billed quantity x unit standard cost.
+  - name: gross_margin_eur
+    data_type: number(38,6)
+    description: Revenue minus cost of sales.
+- name: fct_customer_payments
+  description: Customer payments with days to pay and days beyond terms.
+  tests:
+  - unique_combination:
+      arguments:
+        columns:
+        - scenario_id
+        - payment_doc
+  columns:
+  - name: scenario_id
+    data_type: varchar
+    description: Simulation scenario (BASE or a branch). Never sum across scenarios.
+  - name: payment_doc
+    data_type: number(38,0)
+    description: Customer payment document number.
+  - name: billing_doc
+    data_type: number(38,0)
+    description: Billing document (invoice) number.
+  - name: customer_id
+    data_type: varchar
+    description: Customer (dealer) id.
+  - name: billing_date
+    data_type: date
+    description: Invoice date.
+    tests:
+    - not_null
+  - name: due_date
+    data_type: date
+    description: Invoice due date.
+  - name: payment_terms_days
+    data_type: number(38,0)
+    description: Agreed payment terms.
+  - name: payment_date
+    data_type: date
+    description: Date the payment was received.
+  - name: payment_month
+    data_type: date
+    description: First day of the payment month.
+  - name: amount_eur
+    data_type: number(38,6)
+    description: Amount in euros.
+  - name: days_to_pay
+    data_type: number(38,0)
+    description: Days from invoice to payment.
+  - name: days_beyond_terms
+    data_type: number(38,0)
+    description: Days paid after the due date (negative = early).
+  - name: is_paid_late
+    data_type: boolean
+    description: True if paid after the due date.
+  - name: is_disputed
+    data_type: boolean
+    description: True if the customer disputed the invoice.
+  - name: is_missing_amount
+    data_type: boolean
+    description: Data-quality flag - payment amount missing in the source.
+- name: fct_cost_postings
+  description: Operational cost postings. Single source for scenario costs; late-delivery penalties equal the late-delivery credit memos, so do not add both.
+  tests:
+  - unique_combination:
+      arguments:
+        columns:
+        - scenario_id
+        - posting_id
+  columns:
+  - name: scenario_id
+    data_type: varchar
+    description: Simulation scenario (BASE or a branch). Never sum across scenarios.
+  - name: posting_id
+    data_type: varchar
+    description: Cost posting document number.
+  - name: posting_date
+    data_type: date
+    description: Posting date.
+  - name: posting_month
+    data_type: date
+    description: First day of the posting month.
+  - name: cost_type
+    data_type: varchar
+    description: Cost posting type (PENALTY, HOLDING, SCRAP, ...).
+  - name: cost_group
+    data_type: varchar
+    description: Business grouping of the cost type (seed cost_types).
+    tests:
+    - accepted_values:
+        arguments:
+          values:
+          - Service recovery
+          - Quality
+          - Inventory holding
+          - Capacity
+          - Variances
+  - name: amount_eur
+    data_type: number(38,6)
+    description: Amount in euros.
+  - name: sku_id
+    data_type: varchar
+    description: Material (SKU) id.
+  - name: supplier_id
+    data_type: varchar
+    description: Supplier id.
+  - name: customer_id
+    data_type: varchar
+    description: Customer (dealer) id.
+  - name: ref_doc_type
+    data_type: varchar
+    description: Type of the referenced document.
+  - name: ref_doc
+    data_type: varchar
+    description: Document the cost posting refers to.
+- name: fct_goods_movements
+  description: Stock movements (material document items) with movement names. Quantity is signed.
+  tests:
+  - unique_combination:
+      arguments:
+        columns:
+        - scenario_id
+        - mat_doc
+        - item
+  columns:
+  - name: scenario_id
+    data_type: varchar
+    description: Simulation scenario (BASE or a branch). Never sum across scenarios.
+    tests:
+    - relationships:
+        arguments:
+          to: ref('dim_scenario')
+          field: scenario_id
+  - name: mat_doc
+    data_type: number(38,0)
+    description: Material document number.
+  - name: item
+    data_type: number(38,0)
+    description: Line item number within the document.
+  - name: posting_date
+    data_type: date
+    description: Posting date.
+    tests:
+    - not_null
+  - name: posting_month
+    data_type: date
+    description: First day of the posting month.
+  - name: movement_type
+    data_type: number(38,0)
+    description: SAP movement type (101 receipt, 261 consumption, 601 delivery issue, ...).
+  - name: movement_name
+    data_type: varchar
+    description: Movement type name (seed movement_types).
+    tests:
+    - accepted_values:
+        arguments:
+          values:
+          - Goods receipt
+          - Goods issue to production
+          - Initial stock entry
+          - Goods issue for delivery
+          - Customer return to stock
+          - Physical inventory gain
+          - Physical inventory loss
+  - name: movement_category
+    data_type: varchar
+    description: Movement grouping (receipt, consumption, issue, return, inventory difference).
+  - name: sku_id
+    data_type: varchar
+    description: Material (SKU) id.
+    tests:
+    - relationships:
+        arguments:
+          to: ref('dim_material')
+          field: sku_id
+  - name: quantity
+    data_type: number(38,6)
+    description: Signed quantity (+ into stock, - out of stock).
+  - name: value_eur
+    data_type: number(38,6)
+    description: Value in euros.
+  - name: is_inbound
+    data_type: boolean
+    description: True if the movement adds stock.
+  - name: ref_doc_type
+    data_type: varchar
+    description: Type of the referenced document.
+  - name: ref_doc
+    data_type: varchar
+    description: Document the cost posting refers to.
+  - name: ref_item
+    data_type: number(38,0)
+    description: Item of the referenced document.
+  - name: is_zero_quantity
+    data_type: boolean
+    description: Data-quality flag - movement with zero quantity.
+- name: fct_returns
+  description: Customer returns with reason, disposition, credit and days after delivery.
+  tests:
+  - unique_combination:
+      arguments:
+        columns:
+        - scenario_id
+        - return_doc
+  columns:
+  - name: scenario_id
+    data_type: varchar
+    description: Simulation scenario (BASE or a branch). Never sum across scenarios.
+  - name: return_doc
+    data_type: number(38,0)
+    description: Customer return document number.
+  - name: delivery
+    data_type: number(38,0)
+    description: Outbound delivery number.
+  - name: delivery_item
+    data_type: number(38,0)
+    description: Delivery item billed by this billing item.
+  - name: sales_order
+    data_type: number(38,0)
+    description: Sales order number.
+  - name: customer_id
+    data_type: varchar
+    description: Customer (dealer) id.
+    tests:
+    - relationships:
+        arguments:
+          to: ref('dim_customer')
+          field: customer_id
+  - name: sku_id
+    data_type: varchar
+    description: Material (SKU) id.
+    tests:
+    - relationships:
+        arguments:
+          to: ref('dim_material')
+          field: sku_id
+  - name: returned_qty
+    data_type: number(38,0)
+    description: Quantity returned.
+  - name: return_date
+    data_type: date
+    description: Date of the return.
+    tests:
+    - not_null
+  - name: return_month
+    data_type: date
+    description: First day of the return month.
+  - name: return_reason
+    data_type: varchar
+    description: Why the customer returned the goods.
+  - name: disposition
+    data_type: varchar
+    description: What happened to the returned goods (restock or scrap).
+  - name: is_scrapped
+    data_type: boolean
+    description: True if the returned goods were scrapped.
+  - name: credit_amount_eur
+    data_type: number(38,6)
+    description: Credit given to the customer.
+  - name: delivered_date
+    data_type: date
+    description: Date the goods arrived at the customer.
+    tests:
+    - not_null
+  - name: days_after_delivery
+    data_type: number(38,0)
+    description: Days from delivery to return.
+- name: fct_purchase_requisitions
+  description: Purchase requisitions from MRP and how fast they became purchase orders.
+  tests:
+  - unique_combination:
+      arguments:
+        columns:
+        - scenario_id
+        - pr_id
+  columns:
+  - name: scenario_id
+    data_type: varchar
+    description: Simulation scenario (BASE or a branch). Never sum across scenarios.
+  - name: pr_id
+    data_type: varchar
+    description: Purchase requisition id.
+  - name: sku_id
+    data_type: varchar
+    description: Material (SKU) id.
+    tests:
+    - relationships:
+        arguments:
+          to: ref('dim_material')
+          field: sku_id
+  - name: requested_qty
+    data_type: number(38,0)
+    description: Quantity requested.
+  - name: created_on
+    data_type: date
+    description: Date the requisition was created.
+    tests:
+    - not_null
+  - name: created_month
+    data_type: date
+    description: First day of the month the requisition was created.
+  - name: mrp_run_id
+    data_type: varchar
+    description: MRP run that created the requisition.
+  - name: forecast_run_id
+    data_type: varchar
+    description: Forecast run used.
+  - name: po_id
+    data_type: varchar
+    description: Purchase order number.
+  - name: is_converted
+    data_type: boolean
+    description: True if the requisition became a purchase order.
+  - name: po_date
+    data_type: date
+    description: Purchase order date.
+  - name: days_to_po
+    data_type: number(38,0)
+    description: Days from requisition to purchase order.
+- name: fct_demand_forecast_weekly
+  description: Weekly demand forecast per material against the orders actually received; feeds forecast accuracy.
+  tests:
+  - unique_combination:
+      arguments:
+        columns:
+        - scenario_id
+        - sku_id
+        - week_start
+  columns:
+  - name: scenario_id
+    data_type: varchar
+    description: Simulation scenario (BASE or a branch). Never sum across scenarios.
+  - name: sku_id
+    data_type: varchar
+    description: Material (SKU) id.
+    tests:
+    - relationships:
+        arguments:
+          to: ref('dim_material')
+          field: sku_id
+  - name: week_start
+    data_type: date
+    description: First day of the forecast week.
+  - name: week_month
+    data_type: date
+    description: First day of the month of the forecast week.
+  - name: is_independent_demand
+    data_type: boolean
+    description: True for finished goods, whose demand comes from customers; components get dependent (BOM) demand and are not ordered.
+  - name: forecast_run_id
+    data_type: varchar
+    description: Forecast run used.
+  - name: forecast_method
+    data_type: varchar
+    description: Forecast method (MA28 = 28-day moving average).
+  - name: rate_per_workday
+    data_type: number(38,6)
+    description: Forecast demand per working day.
+  - name: workdays_in_week
+    data_type: number(38,0)
+    description: Working days in the week.
+  - name: forecast_qty
+    data_type: number(38,6)
+    description: Forecast demand (rate per working day x working days); in scenario marts finished goods only.
+  - name: ordered_qty
+    data_type: number(38,0)
+    description: Ordered quantity.
+  - name: forecast_error_qty
+    data_type: number(38,6)
+    description: Forecast minus ordered quantity.
+  - name: forecast_abs_error_qty
+    data_type: number(38,6)
+    description: Absolute forecast error; in scenario marts finished goods only.
+- name: fct_document_flow
+  description: Links between documents for end-to-end traceability (order to cash, procure to pay, plan to produce).
+  tests:
+  - unique_combination:
+      arguments:
+        columns:
+        - scenario_id
+        - predecessor_type
+        - predecessor_doc
+        - predecessor_item
+        - successor_type
+        - successor_doc
+        - successor_item
+  columns:
+  - name: scenario_id
+    data_type: varchar
+    description: Simulation scenario (BASE or a branch). Never sum across scenarios.
+  - name: predecessor_type
+    data_type: varchar
+    description: Type of the preceding document (VBEP, LIPS, EKPO, ...).
+  - name: predecessor_doc
+    data_type: number(38,0)
+    description: Preceding document number.
+  - name: predecessor_item
+    data_type: number(38,0)
+    description: Preceding document item.
+  - name: successor_type
+    data_type: varchar
+    description: Type of the following document.
+  - name: successor_doc
+    data_type: number(38,0)
+    description: Following document number.
+  - name: successor_item
+    data_type: number(38,0)
+    description: Following document item.
+  - name: sku_id
+    data_type: varchar
+    description: Material (SKU) id.
+  - name: flow_qty
+    data_type: number(38,6)
+    description: Quantity passed between the documents.
+  - name: flow_date
+    data_type: date
+    description: Date of the link.
+- name: fct_vendor_payments
+  description: Payments to suppliers against their invoices, with days to pay and lateness.
+  tests:
+  - unique_combination:
+      arguments:
+        columns:
+        - scenario_id
+        - payment_doc
+  columns:
+  - name: scenario_id
+    data_type: varchar
+    description: Simulation scenario (BASE or a branch). Never sum across scenarios.
+  - name: payment_doc
+    data_type: number(38,0)
+    description: Customer payment document number.
+  - name: invoice_doc
+    data_type: number(38,0)
+    description: Supplier invoice number.
+  - name: po_id
+    data_type: varchar
+    description: Purchase order number.
+  - name: supplier_id
+    data_type: varchar
+    description: Supplier id.
+    tests:
+    - relationships:
+        arguments:
+          to: ref('dim_supplier')
+          field: supplier_id
+        config:
+          severity: warn
+  - name: invoice_date
+    data_type: date
+    description: Supplier invoice date.
+    tests:
+    - not_null
+  - name: due_date
+    data_type: date
+    description: Invoice due date.
+  - name: payment_date
+    data_type: date
+    description: Date the payment was received.
+    tests:
+    - not_null
+  - name: payment_month
+    data_type: date
+    description: First day of the payment month.
+  - name: currency
+    data_type: varchar
+    description: Currency code.
+  - name: amount_doc_ccy
+    data_type: number(38,6)
+    description: Amount in document currency.
+  - name: exchange_rate
+    data_type: number(38,6)
+    description: Exchange rate to euros.
+  - name: amount_eur
+    data_type: number(38,6)
+    description: Amount in euros.
+  - name: days_to_pay
+    data_type: number(38,0)
+    description: Days from invoice to payment.
+  - name: days_beyond_terms
+    data_type: number(38,0)
+    description: Days paid after the due date (negative = early).
+  - name: is_paid_late
+    data_type: boolean
+    description: True if paid after the due date.
+- name: fct_credit_memos
+  description: 'Customer credit memos: late-delivery penalties and return credits. Penalties are also in fct_cost_postings; do not add both.'
+  tests:
+  - unique_combination:
+      arguments:
+        columns:
+        - scenario_id
+        - credit_doc
+  columns:
+  - name: scenario_id
+    data_type: varchar
+    description: Simulation scenario (BASE or a branch). Never sum across scenarios.
+  - name: credit_doc
+    data_type: number(38,0)
+    description: Credit memo number.
+  - name: billing_doc
+    data_type: number(38,0)
+    description: Billing document (invoice) number.
+  - name: delivery
+    data_type: number(38,0)
+    description: Outbound delivery number.
+  - name: delivery_item
+    data_type: number(38,0)
+    description: Delivery item billed by this billing item.
+  - name: customer_id
+    data_type: varchar
+    description: Customer (dealer) id.
+    tests:
+    - relationships:
+        arguments:
+          to: ref('dim_customer')
+          field: customer_id
+  - name: sku_id
+    data_type: varchar
+    description: Material (SKU) id.
+  - name: credit_date
+    data_type: date
+    description: Credit memo date.
+    tests:
+    - not_null
+  - name: credit_month
+    data_type: date
+    description: First day of the credit memo month.
+  - name: amount_eur
+    data_type: number(38,6)
+    description: Amount in euros.
+  - name: credit_reason
+    data_type: varchar
+    description: Reason for the credit (late-delivery penalty or return credit).
+    tests:
+    - accepted_values:
+        arguments:
+          values:
+          - LATE_DELIVERY_PENALTY
+          - RETURN_CREDIT
+  - name: is_late_delivery_penalty
+    data_type: boolean
+    description: True for late-delivery penalties (also posted as PENALTY cost).
+  - name: days_late
+    data_type: number(38,0)
+    description: Days the delivery was late.
+- name: mart_scenario_kpis_monthly
+  description: Scenario scorecard per month. Measures are additive numerator/denominator pairs; *_rate and avg_* columns are the monthly values. Service is counted in the month a line was promised for,
+    demand in the order month, revenue in the billing month, costs in the posting month, supplier performance in the confirmed delivery month.
+  tests:
+  - unique_combination:
+      arguments:
+        columns:
+        - scenario_id
+        - month_start
+  - expression_is_true:
+      arguments:
+        expression: otif_lines <= service_lines and on_time_lines <= service_lines and in_full_lines <= service_lines
+  columns:
+  - name: scenario_id
+    data_type: varchar
+    description: Simulation scenario (BASE or a branch). Never sum across scenarios.
+  - name: month_start
+    data_type: date
+    description: First day of the month.
+  - name: service_lines
+    data_type: number(38,0)
+    description: Sales order lines measured for service.
+  - name: otif_lines
+    data_type: number(38,0)
+    description: Lines delivered on time and in full.
+  - name: on_time_lines
+    data_type: number(38,0)
+    description: Measured lines delivered on time.
+  - name: in_full_lines
+    data_type: number(38,0)
+    description: Measured lines delivered in full.
+  - name: late_lines
+    data_type: number(38,0)
+    description: Measured lines delivered late.
+  - name: late_delay_days
+    data_type: number(38,0)
+    description: Total delay days of late lines.
+  - name: order_lines
+    data_type: number(38,0)
+    description: Sales order lines ordered.
+  - name: ordered_qty
+    data_type: number(38,0)
+    description: Ordered quantity.
+  - name: order_value_eur
+    data_type: number(38,6)
+    description: Ordered quantity x net price.
+  - name: rejected_lines
+    data_type: number(38,0)
+    description: Sales order lines rejected.
+  - name: lost_or_cancelled_qty
+    data_type: number(38,0)
+    description: Quantity lost or cancelled.
+  - name: promised_lead_days_sum
+    data_type: number(38,0)
+    description: Sum of promised lead days.
+  - name: revenue_eur
+    data_type: number(38,6)
+    description: Net billed revenue.
+  - name: cost_of_sales_eur
+    data_type: number(38,6)
+    description: Billed quantity x unit standard cost.
+  - name: gross_margin_eur
+    data_type: number(38,6)
+    description: Revenue minus cost of sales.
+  - name: penalty_cost_eur
+    data_type: number(38,6)
+    description: Late-delivery penalties.
+  - name: rush_freight_cost_eur
+    data_type: number(38,6)
+    description: Rush freight cost.
+  - name: expedite_freight_cost_eur
+    data_type: number(38,6)
+    description: Supplier expedite freight cost.
+  - name: rush_premium_cost_eur
+    data_type: number(38,6)
+    description: Rush production premium.
+  - name: scrap_cost_eur
+    data_type: number(38,6)
+    description: Scrap cost (production and returns).
+  - name: holding_cost_eur
+    data_type: number(38,6)
+    description: Inventory holding cost.
+  - name: extra_shift_cost_eur
+    data_type: number(38,6)
+    description: Extra shift cost (capacity scenario).
+  - name: variance_cost_eur
+    data_type: number(38,6)
+    description: Price, FX and inventory differences.
+  - name: total_operational_cost_eur
+    data_type: number(38,6)
+    description: All operational cost postings.
+  - name: payments
+    data_type: number(38,0)
+    description: Customer payments received.
+  - name: collected_eur
+    data_type: number(38,6)
+    description: Cash collected.
+  - name: days_to_pay_sum
+    data_type: number(38,0)
+    description: Sum of days to pay.
+  - name: late_payments
+    data_type: number(38,0)
+    description: Payments received after the due date.
+  - name: disputed_payments
+    data_type: number(38,0)
+    description: Payments on disputed invoices.
+  - name: inventory_days
+    data_type: number(38,0)
+    description: Days with a stock snapshot.
+  - name: stock_value_eur_day_sum
+    data_type: number(38,6)
+    description: Sum of daily stock value.
+  - name: fg_stockout_sku_days
+    data_type: number(38,0)
+    description: Finished-good SKU-days out of stock.
+  - name: fg_sku_days
+    data_type: number(38,0)
+    description: Finished-good SKU-days.
+  - name: received_po_lines
+    data_type: number(38,0)
+    description: Purchase order lines received.
+  - name: on_time_po_lines
+    data_type: number(38,0)
+    description: Purchase order lines received on time.
+  - name: actual_lead_days_sum
+    data_type: number(38,0)
+    description: Sum of actual supplier lead days.
+  - name: expedited_po_lines
+    data_type: number(38,0)
+    description: Purchase order lines expedited.
+  - name: finished_prod_orders
+    data_type: number(38,0)
+    description: Production orders finished.
+  - name: throughput_days_sum
+    data_type: number(38,0)
+    description: Sum of throughput days.
+  - name: component_wait_days_sum
+    data_type: number(38,0)
+    description: Sum of component wait days.
+  - name: produced_qty
+    data_type: number(38,0)
+    description: Quantity produced.
+  - name: production_scrap_qty
+    data_type: number(38,0)
+    description: Quantity scrapped in production.
+  - name: available_minutes
+    data_type: number(38,4)
+    description: Capacity minus downtime.
+  - name: load_minutes
+    data_type: number(38,0)
+    description: Confirmed production minutes.
+  - name: downtime_minutes
+    data_type: number(38,0)
+    description: Downtime minutes.
+  - name: otif_rate
+    data_type: number(38,4)
+    description: OTIF lines / service lines.
+  - name: on_time_rate
+    data_type: number(38,4)
+    description: On-time lines / service lines.
+  - name: in_full_rate
+    data_type: number(38,4)
+    description: In-full lines / service lines.
+  - name: avg_delay_days_when_late
+    data_type: number(38,2)
+    description: Average delay of late lines.
+  - name: gross_margin_rate
+    data_type: number(38,4)
+    description: Gross margin / revenue.
+  - name: avg_stock_value_eur
+    data_type: number(38,2)
+    description: Average daily stock value.
+  - name: fg_stockout_rate
+    data_type: number(38,4)
+    description: Finished-good stock-out SKU-days / finished-good SKU-days.
+  - name: avg_days_to_pay
+    data_type: number(38,2)
+    description: Average days from invoice to payment.
+  - name: late_payment_rate
+    data_type: number(38,4)
+    description: Late payments / payments.
+  - name: supplier_on_time_rate
+    data_type: number(38,4)
+    description: PO lines received on time / PO lines received.
+  - name: avg_supplier_lead_days
+    data_type: number(38,2)
+    description: Average days from purchase order to first receipt.
+  - name: avg_throughput_days
+    data_type: number(38,2)
+    description: Average release-to-finish days of finished orders.
+  - name: avg_component_wait_days
+    data_type: number(38,2)
+    description: Average component wait days of finished orders.
+  - name: capacity_utilization
+    data_type: number(38,4)
+    description: Load minutes / available minutes.
+  - name: forecast_qty
+    data_type: number(38,6)
+    description: Forecast demand (rate per working day x working days); in scenario marts finished goods only.
+  - name: forecast_ordered_qty
+    data_type: number(38,0)
+    description: Finished-good quantity ordered in the forecast weeks (actual customer demand).
+  - name: forecast_abs_error_qty
+    data_type: number(38,6)
+    description: Absolute forecast error; in scenario marts finished goods only.
+  - name: supplier_payments
+    data_type: number(38,0)
+    description: Payments made to suppliers.
+  - name: paid_to_suppliers_eur
+    data_type: number(38,6)
+    description: Cash paid to suppliers.
+  - name: supplier_days_to_pay_sum
+    data_type: number(38,0)
+    description: Sum of days from supplier invoice to payment.
+  - name: return_lines
+    data_type: number(38,0)
+    description: Customer returns.
+  - name: returned_qty
+    data_type: number(38,0)
+    description: Quantity returned.
+  - name: return_credit_eur
+    data_type: number(38,6)
+    description: Credit given for returns.
+  - name: forecast_accuracy
+    data_type: number(38,4)
+    description: Finished goods, SKU x week - 1 minus absolute error / actual demand (1 - WAPE).
+  - name: avg_supplier_days_to_pay
+    data_type: number(38,2)
+    description: Average days from supplier invoice to payment.
+- name: mart_scenario_comparison
+  description: One row per scenario over the comparison window (full months after the fork, 2025-11 to 2026-10), with every headline KPI and its change against BASE. Start here to see which change helped.
+  tests:
+  - expression_is_true:
+      arguments:
+        expression: window_months = 12
+  - expression_is_true:
+      arguments:
+        expression: otif_rate_vs_base = 0 and total_operational_cost_eur_vs_base = 0
+      config:
+        where: is_baseline
+  columns:
+  - name: scenario_id
+    data_type: varchar
+    description: Simulation scenario (BASE or a branch). Never sum across scenarios.
+    tests:
+    - unique
+    - not_null
+  - name: is_baseline
+    data_type: boolean
+    description: True for BASE, the scenario the others are compared with.
+  - name: change_id
+    data_type: varchar
+    description: Change request that defines the scenario lever.
+  - name: levers
+    data_type: varchar
+    description: Planning parameters the scenario changes.
+  - name: scenario_description
+    data_type: varchar
+    description: What the scenario changes, in words.
+  - name: window_start_month
+    data_type: date
+    description: First month of the comparison window.
+  - name: window_end_month
+    data_type: date
+    description: Last month of the comparison window.
+  - name: window_months
+    data_type: number(38,0)
+    description: Number of full months in the comparison window.
+  - name: service_lines
+    data_type: number(38,0)
+    description: Sales order lines measured for service.
+  - name: otif_lines
+    data_type: number(38,0)
+    description: Lines delivered on time and in full.
+  - name: on_time_lines
+    data_type: number(38,0)
+    description: Measured lines delivered on time.
+  - name: in_full_lines
+    data_type: number(38,0)
+    description: Measured lines delivered in full.
+  - name: late_lines
+    data_type: number(38,0)
+    description: Measured lines delivered late.
+  - name: late_delay_days
+    data_type: number(38,0)
+    description: Total delay days of late lines.
+  - name: order_lines
+    data_type: number(38,0)
+    description: Sales order lines ordered.
+  - name: ordered_qty
+    data_type: number(38,0)
+    description: Ordered quantity.
+  - name: order_value_eur
+    data_type: number(38,6)
+    description: Ordered quantity x net price.
+  - name: rejected_lines
+    data_type: number(38,0)
+    description: Sales order lines rejected.
+  - name: lost_or_cancelled_qty
+    data_type: number(38,0)
+    description: Quantity lost or cancelled.
+  - name: revenue_eur
+    data_type: number(38,6)
+    description: Net billed revenue.
+  - name: cost_of_sales_eur
+    data_type: number(38,6)
+    description: Billed quantity x unit standard cost.
+  - name: gross_margin_eur
+    data_type: number(38,6)
+    description: Revenue minus cost of sales.
+  - name: penalty_cost_eur
+    data_type: number(38,6)
+    description: Late-delivery penalties.
+  - name: rush_freight_cost_eur
+    data_type: number(38,6)
+    description: Rush freight cost.
+  - name: expedite_freight_cost_eur
+    data_type: number(38,6)
+    description: Supplier expedite freight cost.
+  - name: rush_premium_cost_eur
+    data_type: number(38,6)
+    description: Rush production premium.
+  - name: scrap_cost_eur
+    data_type: number(38,6)
+    description: Scrap cost (production and returns).
+  - name: holding_cost_eur
+    data_type: number(38,6)
+    description: Inventory holding cost.
+  - name: extra_shift_cost_eur
+    data_type: number(38,6)
+    description: Extra shift cost (capacity scenario).
+  - name: variance_cost_eur
+    data_type: number(38,6)
+    description: Price, FX and inventory differences.
+  - name: total_operational_cost_eur
+    data_type: number(38,6)
+    description: All operational cost postings.
+  - name: payments
+    data_type: number(38,0)
+    description: Customer payments received.
+  - name: collected_eur
+    data_type: number(38,6)
+    description: Cash collected.
+  - name: days_to_pay_sum
+    data_type: number(38,0)
+    description: Sum of days to pay.
+  - name: late_payments
+    data_type: number(38,0)
+    description: Payments received after the due date.
+  - name: inventory_days
+    data_type: number(38,0)
+    description: Days with a stock snapshot.
+  - name: stock_value_eur_day_sum
+    data_type: number(38,6)
+    description: Sum of daily stock value.
+  - name: fg_stockout_sku_days
+    data_type: number(38,0)
+    description: Finished-good SKU-days out of stock.
+  - name: fg_sku_days
+    data_type: number(38,0)
+    description: Finished-good SKU-days.
+  - name: received_po_lines
+    data_type: number(38,0)
+    description: Purchase order lines received.
+  - name: on_time_po_lines
+    data_type: number(38,0)
+    description: Purchase order lines received on time.
+  - name: actual_lead_days_sum
+    data_type: number(38,0)
+    description: Sum of actual supplier lead days.
+  - name: expedited_po_lines
+    data_type: number(38,0)
+    description: Purchase order lines expedited.
+  - name: finished_prod_orders
+    data_type: number(38,0)
+    description: Production orders finished.
+  - name: throughput_days_sum
+    data_type: number(38,0)
+    description: Sum of throughput days.
+  - name: component_wait_days_sum
+    data_type: number(38,0)
+    description: Sum of component wait days.
+  - name: produced_qty
+    data_type: number(38,0)
+    description: Quantity produced.
+  - name: production_scrap_qty
+    data_type: number(38,0)
+    description: Quantity scrapped in production.
+  - name: available_minutes
+    data_type: number(38,4)
+    description: Capacity minus downtime.
+  - name: load_minutes
+    data_type: number(38,0)
+    description: Confirmed production minutes.
+  - name: otif_rate
+    data_type: number(38,4)
+    description: OTIF lines / service lines.
+  - name: on_time_rate
+    data_type: number(38,4)
+    description: On-time lines / service lines.
+  - name: in_full_rate
+    data_type: number(38,4)
+    description: In-full lines / service lines.
+  - name: avg_delay_days_when_late
+    data_type: number(38,2)
+    description: Average delay of late lines.
+  - name: gross_margin_rate
+    data_type: number(38,4)
+    description: Gross margin / revenue.
+  - name: avg_stock_value_eur
+    data_type: number(38,2)
+    description: Average daily stock value.
+  - name: fg_stockout_rate
+    data_type: number(38,4)
+    description: Finished-good stock-out SKU-days / finished-good SKU-days.
+  - name: avg_days_to_pay
+    data_type: number(38,2)
+    description: Average days from invoice to payment.
+  - name: late_payment_rate
+    data_type: number(38,4)
+    description: Late payments / payments.
+  - name: supplier_on_time_rate
+    data_type: number(38,4)
+    description: PO lines received on time / PO lines received.
+  - name: avg_supplier_lead_days
+    data_type: number(38,2)
+    description: Average days from purchase order to first receipt.
+  - name: avg_throughput_days
+    data_type: number(38,2)
+    description: Average release-to-finish days of finished orders.
+  - name: avg_component_wait_days
+    data_type: number(38,2)
+    description: Average component wait days of finished orders.
+  - name: capacity_utilization
+    data_type: number(38,4)
+    description: Load minutes / available minutes.
+  - name: margin_after_operational_cost_eur
+    data_type: number(38,6)
+    description: Gross margin minus total operational cost; the headline scenario result.
+  - name: otif_rate_vs_base
+    data_type: number(38,4)
+    description: 'Change against BASE in: oTIF lines / service lines.'
+  - name: on_time_rate_vs_base
+    data_type: number(38,4)
+    description: 'Change against BASE in: on-time lines / service lines.'
+  - name: in_full_rate_vs_base
+    data_type: number(38,4)
+    description: 'Change against BASE in: in-full lines / service lines.'
+  - name: avg_delay_days_when_late_vs_base
+    data_type: number(38,2)
+    description: 'Change against BASE in: average delay of late lines.'
+  - name: fg_stockout_rate_vs_base
+    data_type: number(38,4)
+    description: 'Change against BASE in: finished-good stock-out SKU-days / finished-good SKU-days.'
+  - name: avg_stock_value_eur_vs_base
+    data_type: number(38,2)
+    description: 'Change against BASE in: average daily stock value.'
+  - name: supplier_on_time_rate_vs_base
+    data_type: number(38,4)
+    description: 'Change against BASE in: pO lines received on time / PO lines received.'
+  - name: avg_supplier_lead_days_vs_base
+    data_type: number(38,2)
+    description: 'Change against BASE in: average days from purchase order to first receipt.'
+  - name: avg_throughput_days_vs_base
+    data_type: number(38,2)
+    description: 'Change against BASE in: average release-to-finish days of finished orders.'
+  - name: avg_component_wait_days_vs_base
+    data_type: number(38,2)
+    description: 'Change against BASE in: average component wait days of finished orders.'
+  - name: capacity_utilization_vs_base
+    data_type: number(38,4)
+    description: 'Change against BASE in: load minutes / available minutes.'
+  - name: avg_days_to_pay_vs_base
+    data_type: number(38,2)
+    description: 'Change against BASE in: average days from invoice to payment.'
+  - name: late_payment_rate_vs_base
+    data_type: number(38,4)
+    description: 'Change against BASE in: late payments / payments.'
+  - name: gross_margin_rate_vs_base
+    data_type: number(38,4)
+    description: 'Change against BASE in: gross margin / revenue.'
+  - name: revenue_eur_vs_base
+    data_type: number(38,6)
+    description: 'Change against BASE in: net billed revenue.'
+  - name: gross_margin_eur_vs_base
+    data_type: number(38,6)
+    description: 'Change against BASE in: revenue minus cost of sales.'
+  - name: penalty_cost_eur_vs_base
+    data_type: number(38,6)
+    description: 'Change against BASE in: late-delivery penalties.'
+  - name: rush_freight_cost_eur_vs_base
+    data_type: number(38,6)
+    description: 'Change against BASE in: rush freight cost.'
+  - name: expedite_freight_cost_eur_vs_base
+    data_type: number(38,6)
+    description: 'Change against BASE in: supplier expedite freight cost.'
+  - name: rush_premium_cost_eur_vs_base
+    data_type: number(38,6)
+    description: 'Change against BASE in: rush production premium.'
+  - name: scrap_cost_eur_vs_base
+    data_type: number(38,6)
+    description: 'Change against BASE in: scrap cost (production and returns).'
+  - name: holding_cost_eur_vs_base
+    data_type: number(38,6)
+    description: 'Change against BASE in: inventory holding cost.'
+  - name: extra_shift_cost_eur_vs_base
+    data_type: number(38,6)
+    description: 'Change against BASE in: extra shift cost (capacity scenario).'
+  - name: total_operational_cost_eur_vs_base
+    data_type: number(38,6)
+    description: 'Change against BASE in: all operational cost postings.'
+  - name: margin_after_operational_cost_eur_vs_base
+    data_type: number(38,6)
+    description: 'Change against BASE in: gross margin minus total operational cost; the headline scenario result.'
+  - name: forecast_qty
+    data_type: number(38,6)
+    description: Forecast demand (rate per working day x working days); in scenario marts finished goods only.
+  - name: forecast_ordered_qty
+    data_type: number(38,0)
+    description: Finished-good quantity ordered in the forecast weeks (actual customer demand).
+  - name: forecast_abs_error_qty
+    data_type: number(38,6)
+    description: Absolute forecast error; in scenario marts finished goods only.
+  - name: supplier_payments
+    data_type: number(38,0)
+    description: Payments made to suppliers.
+  - name: paid_to_suppliers_eur
+    data_type: number(38,6)
+    description: Cash paid to suppliers.
+  - name: supplier_days_to_pay_sum
+    data_type: number(38,0)
+    description: Sum of days from supplier invoice to payment.
+  - name: return_lines
+    data_type: number(38,0)
+    description: Customer returns.
+  - name: returned_qty
+    data_type: number(38,0)
+    description: Quantity returned.
+  - name: return_credit_eur
+    data_type: number(38,6)
+    description: Credit given for returns.
+  - name: forecast_accuracy
+    data_type: number(38,4)
+    description: Finished goods, SKU x week - 1 minus absolute error / actual demand (1 - WAPE).
+  - name: avg_supplier_days_to_pay
+    data_type: number(38,2)
+    description: Average days from supplier invoice to payment.
+  - name: forecast_accuracy_vs_base
+    data_type: number(38,4)
+    description: 'Change against BASE in: finished goods, SKU x week - 1 minus absolute error / actual demand (1 - WAPE).'
+  - name: avg_supplier_days_to_pay_vs_base
+    data_type: number(38,2)
+    description: 'Change against BASE in: average days from supplier invoice to payment.'
+  - name: returned_qty_vs_base
+    data_type: number(38,0)
+    description: 'Change against BASE in: quantity returned.'

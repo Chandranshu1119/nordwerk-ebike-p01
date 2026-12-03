@@ -1,0 +1,8 @@
+movement_type,movement_name,movement_category
+101,Goods receipt,Receipt
+261,Goods issue to production,Consumption
+561,Initial stock entry,Initial stock
+601,Goods issue for delivery,Issue
+651,Customer return to stock,Return
+701,Physical inventory gain,Inventory difference
+702,Physical inventory loss,Inventory difference

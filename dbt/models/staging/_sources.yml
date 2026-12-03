@@ -6,6 +6,11 @@ sources:
   database: P01_NORDWERK
   schema: RAW
   config:
+    loaded_at_field: _LOADED_AT
+    freshness:
+      warn_after:
+        count: 35
+        period: day
     meta:
       load:
         stage: P01_NORDWERK.RAW.P01_RAW_PUBLIC_STG

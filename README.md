@@ -12,9 +12,10 @@ S3 (raw files) -> Snowflake RAW -> dbt: staging -> intermediate -> marts -> Powe
 |---|---|---|
 | Raw | `P01_NORDWERK.RAW`, 38 base tables, 5,636,956 rows | Loaded |
 | Staging (legacy) | `P01_NORDWERK.STG`, 38 hand-made views | Present; replaced by dbt staging |
-| dbt staging | `dbt/models/staging`, 38 typed models + 235 tests | Generated from `metadata/pipeline.yml`; built in dev; `dbt build`: 264 pass, 9 warn (the known data-quality flags), 0 errors; output identical to STG (38/38 models, 5,636,956 rows, row-hash match) |
-| Intermediate | `dbt/models/intermediate`, 15 views | Built; tests pass |
-| Marts | `dbt/models/marts`, 17 tables | Built; tests pass (1 known warning); scenario KPIs match an independent recalculation |
+| dbt staging | `dbt/models/staging`, 38 typed models + 273 tests (incl. RAW = staging row counts) | Generated from `metadata/pipeline.yml`; built in dev; `dbt build`: 264 pass, 9 warn (the known data-quality flags), 0 errors; output identical to STG (38/38 models, 5,636,956 rows, row-hash match) |
+| Intermediate | `dbt/models/intermediate`, 25 views + 2 seeds (reference data) | Business logic for every RAW table; unit-tested rules |
+| Marts | `dbt/models/marts`, 27 tables with enforced contracts (521 typed, documented columns) | 17 marts validated in Snowflake (72/72 reconciliation checks, KPIs match an independent recalculation); 10 new marts need the next build |
+| Lineage and docs | [`docs/lineage.md`](docs/lineage.md), [`docs/data_dictionary.md`](docs/data_dictionary.md), [`docs/data_validation.md`](docs/data_validation.md) | Generated from the dbt manifest; checked in CI |
 | Environments | dev / ci / prod targets, GitHub Actions, `ops/snowflake` | Code ready; prod needs the one-time Snowflake setup below |
 | Dashboards | not started | Planned |
 
@@ -53,9 +54,11 @@ Strict layering: staging reads RAW, intermediate reads staging only, marts read 
 
 | Layer | Schema | Models |
 |---|---|---|
-| Intermediate (views) | `INTERMEDIATE` | `int_scenarios`, `int_sales_order_lines`, `int_delivery_items`, `int_billing_items`, `int_customer_payments`, `int_purchase_order_lines`, `int_production_orders`, `int_work_center_daily`, `int_inventory_daily`, `int_cost_postings`, `int_calendar`, `int_materials`, `int_customers`, `int_suppliers`, `int_work_centers` |
-| Marts: dimensions | `MARTS` | `dim_scenario`, `dim_date`, `dim_material`, `dim_customer`, `dim_supplier`, `dim_work_center` |
-| Marts: facts | `MARTS` | `fct_sales_order_lines`, `fct_delivery_items`, `fct_purchase_order_lines`, `fct_production_orders`, `fct_work_center_daily`, `fct_inventory_daily`, `fct_billing_items`, `fct_customer_payments`, `fct_cost_postings` |
+| Seeds (reference data) | `STAGING` | `cost_types` (cost type -> cost group), `movement_types` (SAP movement type names) |
+| Intermediate (views) | `INTERMEDIATE` | `int_scenarios`, `int_sales_order_lines`, `int_delivery_items`, `int_billing_items`, `int_customer_payments`, `int_credit_memos`, `int_returns`, `int_purchase_order_lines`, `int_purchase_requisitions`, `int_vendor_payments`, `int_production_orders`, `int_work_center_daily`, `int_inventory_daily`, `int_goods_movements`, `int_demand_forecast_weekly`, `int_document_flow`, `int_cost_postings`, `int_calendar`, `int_materials`, `int_bill_of_materials`, `int_routing_operations`, `int_customers`, `int_suppliers`, `int_work_centers`, `int_exchange_rates` |
+| Marts: dimensions | `MARTS` | `dim_scenario`, `dim_date`, `dim_material`, `dim_bill_of_materials`, `dim_routing_operation`, `dim_customer`, `dim_supplier`, `dim_work_center`, `dim_exchange_rate` |
+| Marts: supply chain facts | `MARTS` | `fct_sales_order_lines`, `fct_delivery_items`, `fct_returns`, `fct_purchase_requisitions`, `fct_purchase_order_lines`, `fct_production_orders`, `fct_work_center_daily`, `fct_inventory_daily`, `fct_goods_movements`, `fct_demand_forecast_weekly`, `fct_document_flow` |
+| Marts: finance facts | `MARTS` | `fct_billing_items`, `fct_customer_payments`, `fct_credit_memos`, `fct_vendor_payments`, `fct_cost_postings` |
 | Marts: scenario KPIs | `MARTS` | `mart_scenario_kpis_monthly` (scenario x month), `mart_scenario_comparison` (scenario vs BASE) |
 
 **Scenario rule.** `scenario_id` is the run folder. Each folder holds a complete timeline (BASE history up to the 2025-10-15 fork, then the scenario's own rows), so within one scenario nothing is double counted. Every fact carries `scenario_id`; never sum across scenarios.
@@ -71,6 +74,8 @@ Strict layering: staging reads RAW, intermediate reads staging only, marts read 
 | Operational cost | All cost postings: penalties, rush/expedite freight, rush premium, scrap, holding, extra shifts, price/FX/inventory variances. Penalties equal the late-delivery credit memos, so they are not added twice. |
 | Capacity utilization | Confirmed operation minutes / (machines x minutes per day x capacity factor - downtime), working days only. |
 | Throughput days | Production order release to finish. Plan adherence is not compared, because the LT scenarios change the planned lead time itself. |
+| Forecast accuracy | 1 - WAPE on finished goods, SKU x week: forecast (rate per working day x working days) against quantity ordered that week. Components are excluded: their forecast is dependent (BOM) demand that customers never order. |
+| Supplier days to pay | Supplier invoice date to payment date, counted in the payment month. |
 
 `mart_scenario_kpis_monthly` stores additive numerators and denominators, so rates can be re-aggregated over any period. `mart_scenario_comparison` covers the 12 full months after the fork (2025-11 to 2026-10).
 
@@ -93,6 +98,20 @@ Reading: stale planned lead times are the root cause of poor service (suppliers 
 Validation: the 9 headline KPIs for all 9 scenarios were recomputed independently from the raw extract (DuckDB) and match the mart exactly. Two reconciliation tests check that revenue and the monthly scorecard add up to the facts.
 
 Known data-quality items carried into the marts: supplier `S99` is on 36 PO lines but missing from the supplier master (warning test); one cost type per new lever must be mapped in `int_cost_postings` (an `Other` group fails the build).
+
+## Lineage, governance and quality
+
+- **Lineage:** [`docs/lineage.md`](docs/lineage.md) shows S3 -> RAW -> staging -> intermediate -> marts -> dashboards, every mart traced back to its RAW tables, and the three Power BI dashboards declared as dbt exposures. The interactive version (with SQL and columns) is the dbt docs site: `dbt docs generate && dbt docs serve`, published to GitHub Pages by the deploy workflow.
+- **Interface:** all marts are `access: public` with enforced contracts; intermediate models are `protected`. Each mart group has an owning team (`models/_governance`). Column descriptions come from one glossary, `metadata/glossary.yml` ([data dictionary](docs/data_dictionary.md)).
+- **Quality:** every build reconciles RAW = staging (row counts per table) and staging = marts (19 count and amount checks), and tests the grain of every model, the foreign keys and the business rules. See [`docs/data_validation.md`](docs/data_validation.md) for the review, the Snowflake reconciliation (72/72) and all controls.
+- **Governance in CI:** `scripts/check_project.py` enforces the layers (staging reads sources, intermediate reads staging, dimensions and facts read intermediate, scenario marts read marts, dashboards read public marts), naming, documentation, contracts and tests on every model.
+
+| Script | Purpose |
+|---|---|
+| `scripts/generate_dbt_from_metadata.py` | Staging sources, models and tests from `metadata/pipeline.yml` |
+| `scripts/sync_mart_columns.py` | Mart column docs from the glossary; checks every column has a type |
+| `scripts/check_project.py` | Governance rules on the dbt manifest |
+| `scripts/generate_lineage_docs.py` | `docs/lineage.md` and `docs/data_dictionary.md` from the manifest |
 
 ## Metadata-driven pipeline
 
@@ -162,7 +181,7 @@ cp dbt/profiles.yml.example ~/.dbt/profiles.yml   # merge into your file; set sc
 cd dbt && dbt build                               # builds DBT_<YOUR_NAME>_STAGING / _INTERMEDIATE / _MARTS
 ```
 
-Expected result: staging 264 pass and 9 warnings (the data-quality flags listed above); intermediate all pass; marts 60 pass and 1 warning (supplier S99). Warnings report counts and do not fail the build.
+Expected result: everything passes except warnings for the known data-quality flags listed above and supplier S99 (missing from the supplier master). Warnings report counts and do not fail the build.
 
 ## Data
 

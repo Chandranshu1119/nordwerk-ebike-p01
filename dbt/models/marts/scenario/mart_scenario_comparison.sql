@@ -70,7 +70,16 @@ totals as (
         sum(produced_qty) as produced_qty,
         sum(production_scrap_qty) as production_scrap_qty,
         sum(available_minutes) as available_minutes,
-        sum(load_minutes) as load_minutes
+        sum(load_minutes) as load_minutes,
+        sum(forecast_qty) as forecast_qty,
+        sum(forecast_ordered_qty) as forecast_ordered_qty,
+        sum(forecast_abs_error_qty) as forecast_abs_error_qty,
+        sum(supplier_payments) as supplier_payments,
+        sum(paid_to_suppliers_eur) as paid_to_suppliers_eur,
+        sum(supplier_days_to_pay_sum) as supplier_days_to_pay_sum,
+        sum(return_lines) as return_lines,
+        sum(returned_qty) as returned_qty,
+        sum(return_credit_eur) as return_credit_eur
     from window_months
     group by 1
 
@@ -94,6 +103,8 @@ kpis as (
         {{ safe_ratio('throughput_days_sum', 'finished_prod_orders', 2) }} as avg_throughput_days,
         {{ safe_ratio('component_wait_days_sum', 'finished_prod_orders', 2) }} as avg_component_wait_days,
         {{ safe_ratio('load_minutes', 'available_minutes', 4) }} as capacity_utilization,
+        1 - {{ safe_ratio('forecast_abs_error_qty', 'forecast_ordered_qty', 4) }} as forecast_accuracy,
+        {{ safe_ratio('supplier_days_to_pay_sum', 'supplier_payments', 2) }} as avg_supplier_days_to_pay,
         gross_margin_eur - total_operational_cost_eur as margin_after_operational_cost_eur
     from totals
 
@@ -136,7 +147,10 @@ select
     kpis.holding_cost_eur - baseline.holding_cost_eur as holding_cost_eur_vs_base,
     kpis.extra_shift_cost_eur - baseline.extra_shift_cost_eur as extra_shift_cost_eur_vs_base,
     kpis.total_operational_cost_eur - baseline.total_operational_cost_eur as total_operational_cost_eur_vs_base,
-    kpis.margin_after_operational_cost_eur - baseline.margin_after_operational_cost_eur as margin_after_operational_cost_eur_vs_base
+    kpis.margin_after_operational_cost_eur - baseline.margin_after_operational_cost_eur as margin_after_operational_cost_eur_vs_base,
+    kpis.forecast_accuracy - baseline.forecast_accuracy as forecast_accuracy_vs_base,
+    kpis.avg_supplier_days_to_pay - baseline.avg_supplier_days_to_pay as avg_supplier_days_to_pay_vs_base,
+    kpis.returned_qty - baseline.returned_qty as returned_qty_vs_base
 from kpis
 inner join scenarios
     on scenarios.scenario_id = kpis.scenario_id

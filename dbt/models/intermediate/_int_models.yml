@@ -119,11 +119,16 @@ models:
             columns: [scenario_id, payment_doc]
 
   - name: int_cost_postings
-    description: Cost postings per scenario, grouped into service recovery, quality, inventory holding and variances.
+    description: Cost postings per scenario, grouped (seed cost_types) into service recovery, quality, inventory holding, capacity and variances.
     tests:
       - unique_combination:
           arguments:
             columns: [scenario_id, posting_id]
+    columns:
+      - name: cost_type
+        tests:
+          - relationships:
+              arguments: {to: ref('cost_types'), field: cost_type}
 
   - name: int_calendar
     description: Calendar with month start and working-day flag.
@@ -154,3 +159,85 @@ models:
     columns:
       - name: work_center_id
         tests: [unique, not_null]
+
+  - name: int_goods_movements
+    description: Stock movements (MSEG items with MKPF header) named through the seed movement_types. Quantity is signed.
+    tests:
+      - unique_combination:
+          arguments:
+            columns: [scenario_id, mat_doc, item]
+    columns:
+      - name: movement_type
+        tests:
+          - relationships:
+              arguments: {to: ref('movement_types'), field: movement_type}
+
+  - name: int_returns
+    description: Customer returns with the delivery they came from.
+    tests:
+      - unique_combination:
+          arguments:
+            columns: [scenario_id, return_doc]
+
+  - name: int_credit_memos
+    description: Customer credit memos (late-delivery penalties and return credits).
+    tests:
+      - unique_combination:
+          arguments:
+            columns: [scenario_id, credit_doc]
+
+  - name: int_vendor_payments
+    description: Payments to suppliers with invoice and due dates (accounts payable).
+    tests:
+      - unique_combination:
+          arguments:
+            columns: [scenario_id, payment_doc]
+    columns:
+      - name: invoice_date
+        description: Invoice date; NULL would mean a payment without its invoice.
+        tests: [not_null]
+
+  - name: int_purchase_requisitions
+    description: Purchase requisitions from MRP and their conversion into purchase orders.
+    tests:
+      - unique_combination:
+          arguments:
+            columns: [scenario_id, pr_id]
+
+  - name: int_demand_forecast_weekly
+    description: Weekly demand forecast per material (rate x working days) against orders received in the same week.
+    tests:
+      - unique_combination:
+          arguments:
+            columns: [scenario_id, sku_id, week_start]
+      - expression_is_true:
+          arguments:
+            expression: "workdays_in_week between 0 and 7"
+
+  - name: int_document_flow
+    description: Links between documents (order to cash, procure to pay, plan to produce).
+    tests:
+      - unique_combination:
+          arguments:
+            columns: [scenario_id, predecessor_type, predecessor_doc, predecessor_item, successor_type, successor_doc, successor_item]
+
+  - name: int_bill_of_materials
+    description: Bill of materials with parent and component descriptions and component cost per parent unit.
+    tests:
+      - unique_combination:
+          arguments:
+            columns: [parent_sku, component_sku]
+
+  - name: int_routing_operations
+    description: Routing operations per material and their work center.
+    tests:
+      - unique_combination:
+          arguments:
+            columns: [sku_id, operation_no]
+
+  - name: int_exchange_rates
+    description: Daily exchange rates.
+    tests:
+      - unique_combination:
+          arguments:
+            columns: [rate_date, from_currency, to_currency]

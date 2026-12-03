@@ -15,6 +15,10 @@ source:
   database: P01_NORDWERK
   schema: RAW
   description: Raw synthetic SAP-style extracts for Nordwerk e-bikes, loaded from S3. Every business column is text with a lowercase quoted name; _SRC_FILE and _LOADED_AT are load metadata.
+  # Freshness of RAW, checked with dbt source freshness after each load.
+  loaded_at_field: _LOADED_AT
+  freshness:
+    warn_after: {count: 35, period: day}
 load:
   stage: P01_NORDWERK.RAW.P01_RAW_PUBLIC_STG
   scenario_path: raw/run_id=

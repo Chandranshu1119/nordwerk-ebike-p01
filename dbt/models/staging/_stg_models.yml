@@ -11,6 +11,9 @@ models:
         - prod_order
       config:
         where: not _is_exact_duplicate
+  - equal_row_count:
+      arguments:
+        compare_model: source('p01_raw', 'afko')
   columns:
   - name: prod_order
     tests:
@@ -47,6 +50,9 @@ models:
         - conf_id
       config:
         where: not _is_exact_duplicate
+  - equal_row_count:
+      arguments:
+        compare_model: source('p01_raw', 'afru')
   columns:
   - name: conf_id
     tests:
@@ -89,6 +95,9 @@ models:
         - posting_id
       config:
         where: not _is_exact_duplicate
+  - equal_row_count:
+      arguments:
+        compare_model: source('p01_raw', 'cost_posting')
   columns:
   - name: posting_id
     tests:
@@ -125,6 +134,9 @@ models:
         - credit_doc
       config:
         where: not _is_exact_duplicate
+  - equal_row_count:
+      arguments:
+        compare_model: source('p01_raw', 'credit_memo')
   columns:
   - name: credit_doc
     tests:
@@ -161,6 +173,9 @@ models:
         - work_center_id
       config:
         where: not _is_exact_duplicate
+  - equal_row_count:
+      arguments:
+        compare_model: source('p01_raw', 'crhd')
   columns:
   - name: work_center_id
     tests:
@@ -189,6 +204,9 @@ models:
         - payment_doc
       config:
         where: not _is_exact_duplicate
+  - equal_row_count:
+      arguments:
+        compare_model: source('p01_raw', 'customer_payment')
   columns:
   - name: payment_doc
     tests:
@@ -231,6 +249,9 @@ models:
         - date
       config:
         where: not _is_exact_duplicate
+  - equal_row_count:
+      arguments:
+        compare_model: source('p01_raw', 'dim_date')
   columns:
   - name: date
     tests:
@@ -265,6 +286,9 @@ models:
         - succ_item
       config:
         where: not _is_exact_duplicate
+  - equal_row_count:
+      arguments:
+        compare_model: source('p01_raw', 'document_flow')
   columns:
   - name: pred_type
     tests:
@@ -316,6 +340,9 @@ models:
         - pr_id
       config:
         where: not _is_exact_duplicate
+  - equal_row_count:
+      arguments:
+        compare_model: source('p01_raw', 'eban')
   columns:
   - name: pr_id
     tests:
@@ -352,6 +379,9 @@ models:
         - sku_id
       config:
         where: not _is_exact_duplicate
+  - equal_row_count:
+      arguments:
+        compare_model: source('p01_raw', 'eina')
   columns:
   - name: sku_id
     tests:
@@ -380,6 +410,9 @@ models:
         - po_id
       config:
         where: not _is_exact_duplicate
+  - equal_row_count:
+      arguments:
+        compare_model: source('p01_raw', 'ekko')
   columns:
   - name: po_id
     tests:
@@ -417,6 +450,9 @@ models:
         - item
       config:
         where: not _is_exact_duplicate
+  - equal_row_count:
+      arguments:
+        compare_model: source('p01_raw', 'ekpo')
   columns:
   - name: po_id
     tests:
@@ -456,6 +492,9 @@ models:
         - machine_id
       config:
         where: not _is_exact_duplicate
+  - equal_row_count:
+      arguments:
+        compare_model: source('p01_raw', 'equi')
   columns:
   - name: machine_id
     tests:
@@ -486,6 +525,9 @@ models:
         - to_currency
       config:
         where: not _is_exact_duplicate
+  - equal_row_count:
+      arguments:
+        compare_model: source('p01_raw', 'exchange_rates')
   columns:
   - name: date
     tests:
@@ -520,6 +562,9 @@ models:
         - customer_id
       config:
         where: not _is_exact_duplicate
+  - equal_row_count:
+      arguments:
+        compare_model: source('p01_raw', 'kna1')
   columns:
   - name: customer_id
     tests:
@@ -554,6 +599,9 @@ models:
         - supplier_id
       config:
         where: not _is_exact_duplicate
+  - equal_row_count:
+      arguments:
+        compare_model: source('p01_raw', 'lfa1')
   columns:
   - name: supplier_id
     tests:
@@ -582,6 +630,9 @@ models:
         - delivery
       config:
         where: not _is_exact_duplicate
+  - equal_row_count:
+      arguments:
+        compare_model: source('p01_raw', 'likp')
   columns:
   - name: delivery
     tests:
@@ -625,6 +676,9 @@ models:
         - item
       config:
         where: not _is_exact_duplicate
+  - equal_row_count:
+      arguments:
+        compare_model: source('p01_raw', 'lips')
   columns:
   - name: delivery
     tests:
@@ -670,6 +724,9 @@ models:
         - event_id
       config:
         where: not _is_exact_duplicate
+  - equal_row_count:
+      arguments:
+        compare_model: source('p01_raw', 'machine_downtime')
   columns:
   - name: event_id
     tests:
@@ -706,6 +763,9 @@ models:
         - sku_id
       config:
         where: not _is_exact_duplicate
+  - equal_row_count:
+      arguments:
+        compare_model: source('p01_raw', 'mara')
   columns:
   - name: sku_id
     tests:
@@ -735,6 +795,9 @@ models:
         - sku_id
       config:
         where: not _is_exact_duplicate
+  - equal_row_count:
+      arguments:
+        compare_model: source('p01_raw', 'mard_snapshot')
   columns:
   - name: snapshot_date
     tests:
@@ -774,6 +837,9 @@ models:
         - mat_doc
       config:
         where: not _is_exact_duplicate
+  - equal_row_count:
+      arguments:
+        compare_model: source('p01_raw', 'mkpf')
   columns:
   - name: mat_doc
     tests:
@@ -812,6 +878,9 @@ models:
         - week_start
       config:
         where: not _is_exact_duplicate
+  - equal_row_count:
+      arguments:
+        compare_model: source('p01_raw', 'mpop_forecast')
   columns:
   - name: forecast_run_id
     tests:
@@ -855,6 +924,9 @@ models:
         - item
       config:
         where: not _is_exact_duplicate
+  - equal_row_count:
+      arguments:
+        compare_model: source('p01_raw', 'mseg')
   columns:
   - name: mat_doc
     tests:
@@ -900,6 +972,9 @@ models:
         - decision_id
       config:
         where: not _is_exact_duplicate
+  - equal_row_count:
+      arguments:
+        compare_model: source('p01_raw', 'planner_decision')
   columns:
   - name: decision_id
     tests:
@@ -939,6 +1014,9 @@ models:
         - valid_from
       config:
         where: not _is_exact_duplicate
+  - equal_row_count:
+      arguments:
+        compare_model: source('p01_raw', 'plan_params')
   columns:
   - name: scope
     tests:
@@ -985,6 +1063,9 @@ models:
         - op_no
       config:
         where: not _is_exact_duplicate
+  - equal_row_count:
+      arguments:
+        compare_model: source('p01_raw', 'plpo')
   columns:
   - name: sku_id
     tests:
@@ -1017,6 +1098,9 @@ models:
         - valid_from
       config:
         where: not _is_exact_duplicate
+  - equal_row_count:
+      arguments:
+        compare_model: source('p01_raw', 'price_conditions')
   columns:
   - name: sku_id
     tests:
@@ -1048,6 +1132,9 @@ models:
         - invoice_doc
       config:
         where: not _is_exact_duplicate
+  - equal_row_count:
+      arguments:
+        compare_model: source('p01_raw', 'rbkp')
   columns:
   - name: invoice_doc
     tests:
@@ -1090,6 +1177,9 @@ models:
         - return_doc
       config:
         where: not _is_exact_duplicate
+  - equal_row_count:
+      arguments:
+        compare_model: source('p01_raw', 'return')
   columns:
   - name: return_doc
     tests:
@@ -1126,6 +1216,9 @@ models:
         - run_id
       config:
         where: not _is_exact_duplicate
+  - equal_row_count:
+      arguments:
+        compare_model: source('p01_raw', 'runs')
   columns:
   - name: run_id
     tests:
@@ -1155,6 +1248,9 @@ models:
         - component_sku
       config:
         where: not _is_exact_duplicate
+  - equal_row_count:
+      arguments:
+        compare_model: source('p01_raw', 'stpo')
   columns:
   - name: parent_sku
     tests:
@@ -1186,6 +1282,9 @@ models:
         - sales_order
       config:
         where: not _is_exact_duplicate
+  - equal_row_count:
+      arguments:
+        compare_model: source('p01_raw', 'vbak')
   columns:
   - name: sales_order
     tests:
@@ -1223,6 +1322,9 @@ models:
         - item
       config:
         where: not _is_exact_duplicate
+  - equal_row_count:
+      arguments:
+        compare_model: source('p01_raw', 'vbap')
   columns:
   - name: sales_order
     tests:
@@ -1264,6 +1366,9 @@ models:
         - sched_line
       config:
         where: not _is_exact_duplicate
+  - equal_row_count:
+      arguments:
+        compare_model: source('p01_raw', 'vbep')
   columns:
   - name: sales_order
     tests:
@@ -1306,6 +1411,9 @@ models:
         - billing_doc
       config:
         where: not _is_exact_duplicate
+  - equal_row_count:
+      arguments:
+        compare_model: source('p01_raw', 'vbrk')
   columns:
   - name: billing_doc
     tests:
@@ -1349,6 +1457,9 @@ models:
         - item
       config:
         where: not _is_exact_duplicate
+  - equal_row_count:
+      arguments:
+        compare_model: source('p01_raw', 'vbrp')
   columns:
   - name: billing_doc
     tests:
@@ -1388,6 +1499,9 @@ models:
         - payment_doc
       config:
         where: not _is_exact_duplicate
+  - equal_row_count:
+      arguments:
+        compare_model: source('p01_raw', 'vendor_payment')
   columns:
   - name: payment_doc
     tests:

@@ -1,0 +1,350 @@
+# Business glossary: one description per column name, shared by every mart that
+# uses the name. scripts/sync_mart_columns.py writes these into models/marts/_marts.yml;
+# <name>_vs_base columns are described automatically from <name>.
+# Units: *_eur in euros, *_qty in pieces, *_days in calendar days, *_minutes in machine minutes.
+columns:
+  # keys and identifiers
+  scenario_id: Simulation scenario (BASE or a branch). Never sum across scenarios.
+  parent_scenario_id: Scenario this branch was forked from.
+  sales_order: Sales order number.
+  item: Line item number within the document.
+  so_item: Sales order item the delivery item fulfils.
+  delivery: Outbound delivery number.
+  delivery_item: Delivery item billed by this billing item.
+  billing_doc: Billing document (invoice) number.
+  payment_doc: Customer payment document number.
+  po_id: Purchase order number.
+  prod_order: Production order number.
+  posting_id: Cost posting document number.
+  ref_doc: Document the cost posting refers to.
+  ref_doc_type: Type of the referenced document.
+  customer_id: Customer (dealer) id.
+  sku_id: Material (SKU) id.
+  supplier_id: Supplier id.
+  main_supplier_id: Default supplier of the material in the material master.
+  work_center_id: Work center id.
+  change_id: Change request that defines the scenario lever.
+  # scenario
+  is_baseline: True for BASE, the scenario the others are compared with.
+  branch_date: Date the scenario forks from BASE (null for BASE).
+  comparison_start_date: Fork date used as the start of the comparison window for every scenario.
+  levers: Planning parameters the scenario changes.
+  scenario_description: What the scenario changes, in words.
+  data_start_date: First date in the data.
+  data_end_date: Last date in the data.
+  window_start_month: First month of the comparison window.
+  window_end_month: Last month of the comparison window.
+  window_months: Number of full months in the comparison window.
+  # calendar
+  calendar_date: Calendar date.
+  year: Calendar year.
+  month: Calendar month number (1-12).
+  month_start: First day of the month.
+  iso_week_start: Monday of the ISO week.
+  weekday: Day of week name.
+  is_workday: True on plant working days.
+  order_month: First day of the order month.
+  promise_month: First day of the month the line was promised for.
+  delivered_month: First day of the delivery month.
+  billing_month: First day of the billing month.
+  payment_month: First day of the payment month.
+  posting_month: First day of the posting month.
+  po_month: First day of the purchase order month.
+  confirmed_delivery_month: First day of the month the supplier confirmed delivery for.
+  finish_month: First day of the month the production order finished.
+  # material, customer, supplier, work center
+  material_description: Material description.
+  material_type: SAP material type (FERT finished, HALB semi-finished, ROH purchased).
+  material_type_name: Readable material type.
+  procurement_type: SAP procurement type (E in-house, F purchased).
+  procurement_type_name: Readable procurement type.
+  product_family: Product family.
+  uom: Unit of measure.
+  std_cost_eur: Standard cost per unit.
+  master_list_price_eur: List price in the material master.
+  current_list_price_eur: Latest list price from the price conditions.
+  is_sellable: True if the material is sold to customers.
+  is_spare_part: True if the material is a spare part.
+  is_finished_good: True for finished goods (material type FERT).
+  moq_or_lot_size: Minimum order quantity or production lot size.
+  planned_lead_time_days_master: Planned lead time in the material master.
+  routing_group: Routing group used in production.
+  low_level_code: BOM low-level code (0 = finished good).
+  customer_name: Customer name.
+  city: City.
+  region: Sales region (upper case).
+  country: Country code.
+  size_class: Customer size class.
+  customer_since: Year the customer relationship started.
+  payment_terms_days: Agreed payment terms.
+  discount_pct: Customer discount (fraction).
+  requires_complete_delivery: True if the customer accepts only complete deliveries.
+  carrier_days_base: Standard carrier transit days to the customer.
+  requested_lead_days_mean: Average lead time the customer asks for.
+  is_possible_duplicate: True if another customer_id has the same name and city.
+  supplier_name: Supplier name.
+  supplied_category: What the supplier delivers.
+  currency: Currency code.
+  master_planned_delivery_days: Planned delivery days from the supplier master or purchasing info record.
+  work_center_name: Work center name.
+  n_machines: Machines in the work center.
+  n_registered_machines: Machines registered in the equipment master.
+  minutes_per_machine_day: Available minutes per machine and working day.
+  base_capacity_minutes_per_day: Machines x minutes per machine-day, before capacity factor.
+  # sales and service
+  order_date: Date the order was placed.
+  order_type: Sales order type.
+  is_rush_order: True for rush orders.
+  is_promo_order: True for promotion orders.
+  ordered_qty: Ordered quantity.
+  net_price_eur: Net price per unit.
+  order_value_eur: Ordered quantity x net price.
+  requested_date: Delivery date the customer asked for.
+  promise_date: Delivery date promised to the customer.
+  requested_lead_days: Days from order to requested date.
+  promised_lead_days: Days from order to promise date.
+  is_rejected: True if the line was rejected.
+  rejection_reason: Reason the line was rejected.
+  lost_qty: Quantity lost (not confirmed).
+  confirmed_qty: Quantity confirmed on schedule lines.
+  cancelled_qty: Quantity cancelled on schedule lines.
+  needs_replenishment: True if any schedule line was confirmed against replenishment, not stock.
+  n_deliveries: Number of deliveries for the line.
+  delivered_qty: Quantity delivered (or, for production orders, produced).
+  undelivered_qty: Ordered minus delivered quantity.
+  first_delivered_date: First delivery date.
+  last_delivered_date: Last delivery date.
+  delivery_delay_days: Days from promise date to last delivery (negative = early).
+  is_in_full: True if the full ordered quantity was delivered.
+  is_delivered_on_time: True if the last delivery arrived by the promise date.
+  is_delivered_by_request: True if the last delivery arrived by the requested date.
+  is_service_measured: True for accepted lines promised inside the data window; the OTIF population.
+  is_otif: On time and in full. Null when the line is not measured.
+  sched_line: Schedule line number.
+  goods_issue_date: Date the goods left the plant.
+  delivered_date: Date the goods arrived at the customer.
+  is_express: True for express deliveries.
+  transit_days: Days from goods issue to delivery.
+  delay_days: Days from promise date to delivery (negative = early).
+  is_on_time: True if delivered by the promise date.
+  has_date_sequence_issue: Data-quality flag - delivered before goods issue.
+  # billing and payments
+  doc_type: Billing document type.
+  billing_date: Invoice date.
+  due_date: Invoice due date.
+  billed_qty: Billed quantity.
+  revenue_eur: Net billed revenue.
+  unit_std_cost_eur: Standard cost per unit at billing.
+  cost_of_sales_eur: Billed quantity x unit standard cost.
+  gross_margin_eur: Revenue minus cost of sales.
+  payment_date: Date the payment was received.
+  amount_eur: Amount in euros.
+  is_disputed: True if the customer disputed the invoice.
+  days_to_pay: Days from invoice to payment.
+  days_beyond_terms: Days paid after the due date (negative = early).
+  is_paid_late: True if paid after the due date.
+  is_missing_amount: Data-quality flag - payment amount missing in the source.
+  # costs
+  cost_type: Cost posting type (PENALTY, HOLDING, SCRAP, ...).
+  cost_group: Business grouping of the cost type (seed cost_types).
+  posting_date: Posting date.
+  origin_change_id: Change request that caused the posting, if any.
+  # purchasing
+  po_date: Purchase order date.
+  pr_id: Purchase requisition the order came from.
+  line_value_eur: Ordered quantity x net price.
+  confirmed_delivery_date: Delivery date confirmed by the supplier.
+  confirmed_lead_days: Days from order to confirmed delivery.
+  received_qty: Quantity received.
+  first_receipt_date: First goods receipt date.
+  last_receipt_date: Last goods receipt date.
+  is_expedited: True if the order was expedited.
+  n_invoices: Number of supplier invoices.
+  invoiced_amount_eur: Invoiced amount.
+  has_blocked_invoice: True if any supplier invoice was blocked.
+  n_planner_decisions: Planner decisions taken on the line.
+  n_expedite_decisions: Planner decisions to expedite.
+  n_accept_delay_decisions: Planner decisions to accept a delay.
+  expedite_freight_eur: Expedite freight cost from planner decisions.
+  is_received: True if goods were received.
+  actual_lead_days: Days from order to first receipt.
+  receipt_delay_days: Days from confirmed date to first receipt (negative = early).
+  is_received_on_time: True if first received by the confirmed date.
+  is_received_in_full: True if the full ordered quantity was received.
+  # production
+  status: Document status.
+  is_finished: True if the production order is finished.
+  created_date: Date the order was created.
+  release_date: Date the order was released to the shop floor.
+  finish_date: Date the order finished.
+  planned_qty: Planned quantity.
+  scrap_qty: Scrapped quantity.
+  planned_lead_days: Planned lead time (changed by the LT scenarios).
+  component_wait_days: Days the order waited for components.
+  blocking_skus: Components that blocked the release.
+  is_priority: True for priority orders.
+  is_rush: True if the order was created for a rush sales order.
+  rush_sales_order: Sales order that triggered the rush production.
+  release_wait_days: Days from creation to release (mostly waiting for components).
+  throughput_days: Days from release to finish (shop-floor time).
+  order_lead_days: Days from creation to finish.
+  n_confirmations: Operation confirmations posted.
+  n_work_centers: Work centers the order passed through.
+  confirmed_minutes: Machine minutes confirmed.
+  confirmed_yield_qty: Good quantity confirmed.
+  confirmed_scrap_qty: Scrap quantity confirmed.
+  first_confirm_date: First confirmation date.
+  last_confirm_date: Last confirmation date.
+  # capacity
+  capacity_factor: Capacity multiplier from the planning parameters (1 = normal).
+  capacity_minutes: Machines x minutes per machine-day x capacity factor.
+  downtime_minutes: Downtime minutes.
+  unplanned_downtime_minutes: Unplanned downtime minutes.
+  available_minutes: Capacity minus downtime.
+  load_minutes: Confirmed production minutes.
+  yield_qty: Good quantity produced.
+  utilization: Load minutes / available minutes.
+  # inventory
+  snapshot_date: Stock snapshot date.
+  on_hand_qty: Stock on hand.
+  stock_value_eur: Stock value.
+  open_sales_qty: Open customer order quantity.
+  open_supply_qty: Open supply (purchase and production) quantity.
+  is_stockout: True if nothing is on hand while customer orders are open.
+  backlog_qty: Open customer quantity not covered by stock.
+  # scenario KPIs: additive measures
+  service_lines: Sales order lines measured for service.
+  otif_lines: Lines delivered on time and in full.
+  on_time_lines: Measured lines delivered on time.
+  in_full_lines: Measured lines delivered in full.
+  late_lines: Measured lines delivered late.
+  late_delay_days: Total delay days of late lines.
+  order_lines: Sales order lines ordered.
+  rejected_lines: Sales order lines rejected.
+  lost_or_cancelled_qty: Quantity lost or cancelled.
+  promised_lead_days_sum: Sum of promised lead days.
+  penalty_cost_eur: Late-delivery penalties.
+  rush_freight_cost_eur: Rush freight cost.
+  expedite_freight_cost_eur: Supplier expedite freight cost.
+  rush_premium_cost_eur: Rush production premium.
+  scrap_cost_eur: Scrap cost (production and returns).
+  holding_cost_eur: Inventory holding cost.
+  extra_shift_cost_eur: Extra shift cost (capacity scenario).
+  variance_cost_eur: Price, FX and inventory differences.
+  total_operational_cost_eur: All operational cost postings.
+  payments: Customer payments received.
+  collected_eur: Cash collected.
+  days_to_pay_sum: Sum of days to pay.
+  late_payments: Payments received after the due date.
+  disputed_payments: Payments on disputed invoices.
+  inventory_days: Days with a stock snapshot.
+  stock_value_eur_day_sum: Sum of daily stock value.
+  fg_stockout_sku_days: Finished-good SKU-days out of stock.
+  fg_sku_days: Finished-good SKU-days.
+  received_po_lines: Purchase order lines received.
+  on_time_po_lines: Purchase order lines received on time.
+  actual_lead_days_sum: Sum of actual supplier lead days.
+  expedited_po_lines: Purchase order lines expedited.
+  finished_prod_orders: Production orders finished.
+  throughput_days_sum: Sum of throughput days.
+  component_wait_days_sum: Sum of component wait days.
+  produced_qty: Quantity produced.
+  production_scrap_qty: Quantity scrapped in production.
+  # scenario KPIs: rates and averages
+  otif_rate: OTIF lines / service lines.
+  on_time_rate: On-time lines / service lines.
+  in_full_rate: In-full lines / service lines.
+  avg_delay_days_when_late: Average delay of late lines.
+  gross_margin_rate: Gross margin / revenue.
+  avg_stock_value_eur: Average daily stock value.
+  fg_stockout_rate: Finished-good stock-out SKU-days / finished-good SKU-days.
+  avg_days_to_pay: Average days from invoice to payment.
+  late_payment_rate: Late payments / payments.
+  supplier_on_time_rate: PO lines received on time / PO lines received.
+  avg_supplier_lead_days: Average days from purchase order to first receipt.
+  avg_throughput_days: Average release-to-finish days of finished orders.
+  avg_component_wait_days: Average component wait days of finished orders.
+  capacity_utilization: Load minutes / available minutes.
+  margin_after_operational_cost_eur: Gross margin minus total operational cost; the headline scenario result.
+  # goods movements
+  mat_doc: Material document number.
+  ref_item: Item of the referenced document.
+  movement_type: SAP movement type (101 receipt, 261 consumption, 601 delivery issue, ...).
+  movement_name: Movement type name (seed movement_types).
+  movement_category: Movement grouping (receipt, consumption, issue, return, inventory difference).
+  quantity: Signed quantity (+ into stock, - out of stock).
+  value_eur: Value in euros.
+  is_inbound: True if the movement adds stock.
+  is_zero_quantity: Data-quality flag - movement with zero quantity.
+  # returns and credit memos
+  return_doc: Customer return document number.
+  returned_qty: Quantity returned.
+  return_date: Date of the return.
+  return_month: First day of the return month.
+  return_reason: Why the customer returned the goods.
+  disposition: What happened to the returned goods (restock or scrap).
+  is_scrapped: True if the returned goods were scrapped.
+  credit_amount_eur: Credit given to the customer.
+  days_after_delivery: Days from delivery to return.
+  credit_doc: Credit memo number.
+  credit_date: Credit memo date.
+  credit_month: First day of the credit memo month.
+  credit_reason: Reason for the credit (late-delivery penalty or return credit).
+  is_late_delivery_penalty: True for late-delivery penalties (also posted as PENALTY cost).
+  days_late: Days the delivery was late.
+  # payables
+  invoice_doc: Supplier invoice number.
+  invoice_date: Supplier invoice date.
+  amount_doc_ccy: Amount in document currency.
+  exchange_rate: Exchange rate to euros.
+  # requisitions
+  pr_id: Purchase requisition id.
+  requested_qty: Quantity requested.
+  created_on: Date the requisition was created.
+  created_month: First day of the month the requisition was created.
+  mrp_run_id: MRP run that created the requisition.
+  forecast_run_id: Forecast run used.
+  is_converted: True if the requisition became a purchase order.
+  days_to_po: Days from requisition to purchase order.
+  # forecast
+  week_start: First day of the forecast week.
+  week_month: First day of the month of the forecast week.
+  forecast_method: Forecast method (MA28 = 28-day moving average).
+  rate_per_workday: Forecast demand per working day.
+  workdays_in_week: Working days in the week.
+  forecast_qty: Forecast demand (rate per working day x working days); in scenario marts finished goods only.
+  forecast_error_qty: Forecast minus ordered quantity.
+  forecast_abs_error_qty: Absolute forecast error; in scenario marts finished goods only.
+  forecast_ordered_qty: Finished-good quantity ordered in the forecast weeks (actual customer demand).
+  is_independent_demand: True for finished goods, whose demand comes from customers; components get dependent (BOM) demand and are not ordered.
+  forecast_accuracy: Finished goods, SKU x week - 1 minus absolute error / actual demand (1 - WAPE).
+  # document flow
+  predecessor_type: Type of the preceding document (VBEP, LIPS, EKPO, ...).
+  predecessor_doc: Preceding document number.
+  predecessor_item: Preceding document item.
+  successor_type: Type of the following document.
+  successor_doc: Following document number.
+  successor_item: Following document item.
+  flow_qty: Quantity passed between the documents.
+  flow_date: Date of the link.
+  # bill of materials, routing, exchange rates
+  parent_sku: Material that is built.
+  parent_description: Description of the material that is built.
+  component_sku: Component material.
+  component_description: Component description.
+  component_material_type: Material type of the component.
+  qty_per_parent: Component quantity per parent unit.
+  valid_from: Valid from date.
+  component_cost_per_parent_eur: Component standard cost per parent unit.
+  operation_no: Routing operation number.
+  minutes_per_unit: Machine minutes per unit.
+  rate_date: Date of the exchange rate.
+  from_currency: Currency converted from.
+  to_currency: Currency converted to.
+  # payables and returns KPIs
+  supplier_payments: Payments made to suppliers.
+  paid_to_suppliers_eur: Cash paid to suppliers.
+  supplier_days_to_pay_sum: Sum of days from supplier invoice to payment.
+  avg_supplier_days_to_pay: Average days from supplier invoice to payment.
+  return_lines: Customer returns.
+  return_credit_eur: Credit given for returns.
