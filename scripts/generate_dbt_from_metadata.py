@@ -10,6 +10,7 @@ Usage:
   python scripts/generate_dbt_from_metadata.py          # write files
   python scripts/generate_dbt_from_metadata.py --check  # CI: fail if files are stale
 """
+import math
 import sys
 from pathlib import Path
 
@@ -60,6 +61,15 @@ def validate(meta):
         for r in t.get("dq_rules", []):
             if not r["name"].isidentifier():
                 fail(f"{n}: bad dq rule name {r['name']}")
+            if not isinstance(r.get("baseline", 0), int) or r.get("baseline", 0) < 0:
+                fail(f"{n}: dq rule {r['name']} baseline must be a non-negative integer")
+
+
+def threshold(baseline):
+    """Known issue: warn up to 1.5x its baseline count, fail above. Unknown: warn."""
+    if not baseline:
+        return {"severity": "warn"}
+    return {"severity": "error", "warn_if": ">0", "error_if": f">{math.ceil(baseline * 1.5)}"}
 
 
 def dump(obj):
@@ -108,12 +118,12 @@ def models_yml(meta):
             {"name": "_src_run_id", "description": "Scenario folder the row was loaded from (run id, or master for master data).", "tests": ["not_null"]},
             {"name": "_row_hash", "description": "Hash of all typed business columns."},
             {"name": "_is_exact_duplicate", "description": "Second or later identical row within the same source file.",
-             "tests": [{"is_false": {"config": {"severity": "warn"}}}]},
+             "tests": [{"is_false": {"config": threshold(t.get("exact_duplicate_baseline"))}}]},
             {"name": "_is_parent_copy", "description": "Inherited BASE history in a branch folder. Filter out when summing or comparing across runs."},
         ]
         for r in t.get("dq_rules", []):
             cols.append({"name": f"_dq_{r['name']}", "description": f"Data-quality flag: {r['description']}.",
-                         "tests": [{"is_false": {"config": {"severity": "warn"}}}]})
+                         "tests": [{"is_false": {"config": threshold(r.get("baseline"))}}]})
         models.append({
             "name": f"stg_{t['name']}",
             "description": f"{t['description']}. Typed from {meta['source']['schema']}.{t['name'].upper()}; one row per {key} per scenario folder (_src_run_id).",

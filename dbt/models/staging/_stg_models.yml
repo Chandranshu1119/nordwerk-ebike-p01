@@ -84,7 +84,9 @@ models:
     tests:
     - is_false:
         config:
-          severity: warn
+          severity: error
+          warn_if: '>0'
+          error_if: '>252'
 - name: stg_cost_posting
   description: Cost postings (finance). Typed from RAW.COST_POSTING; one row per posting_id per scenario folder (_src_run_id).
   tests:
@@ -238,7 +240,9 @@ models:
     tests:
     - is_false:
         config:
-          severity: warn
+          severity: error
+          warn_if: '>0'
+          error_if: '>303'
 - name: stg_dim_date
   description: Calendar dimension. Typed from RAW.DIM_DATE; one row per date per scenario folder (_src_run_id).
   tests:
@@ -588,7 +592,9 @@ models:
     tests:
     - is_false:
         config:
-          severity: warn
+          severity: error
+          warn_if: '>0'
+          error_if: '>5'
 - name: stg_lfa1
   description: Supplier master (SAP LFA1). Typed from RAW.LFA1; one row per supplier_id per scenario folder (_src_run_id).
   tests:
@@ -664,7 +670,9 @@ models:
     tests:
     - is_false:
         config:
-          severity: warn
+          severity: error
+          warn_if: '>0'
+          error_if: '>203'
 - name: stg_lips
   description: Outbound delivery items (SAP LIPS). Typed from RAW.LIPS; one row per delivery, item per scenario folder (_src_run_id).
   tests:
@@ -713,7 +721,9 @@ models:
     tests:
     - is_false:
         config:
-          severity: warn
+          severity: error
+          warn_if: '>0'
+          error_if: '>440'
 - name: stg_machine_downtime
   description: Machine downtime events. Typed from RAW.MACHINE_DOWNTIME; one row per event_id per scenario folder (_src_run_id).
   tests:
@@ -961,7 +971,9 @@ models:
     tests:
     - is_false:
         config:
-          severity: warn
+          severity: error
+          warn_if: '>0'
+          error_if: '>138'
 - name: stg_planner_decision
   description: Planner decisions. Typed from RAW.PLANNER_DECISION; one row per decision_id per scenario folder (_src_run_id).
   tests:
@@ -1158,7 +1170,9 @@ models:
     tests:
     - is_false:
         config:
-          severity: warn
+          severity: error
+          warn_if: '>0'
+          error_if: '>56'
   - name: _is_parent_copy
     description: Inherited BASE history in a branch folder. Filter out when summing or comparing across runs.
   - name: _dq_duplicate_doc
@@ -1166,7 +1180,9 @@ models:
     tests:
     - is_false:
         config:
-          severity: warn
+          severity: error
+          warn_if: '>0'
+          error_if: '>56'
 - name: stg_return
   description: Customer returns. Typed from RAW.RETURN; one row per return_doc per scenario folder (_src_run_id).
   tests:
@@ -1445,7 +1461,9 @@ models:
     tests:
     - is_false:
         config:
-          severity: warn
+          severity: error
+          warn_if: '>0'
+          error_if: '>252'
 - name: stg_vbrp
   description: Billing document items (SAP VBRP). Typed from RAW.VBRP; one row per billing_doc, item per scenario folder (_src_run_id).
   tests:

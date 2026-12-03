@@ -139,20 +139,20 @@ Comparison window 2025-11 to 2026-10. **Confirmed:** the built `mart_scenario_co
 ## 4. Build result
 
 `dbt build` (dev, 2026-12-03): 90 models, 2 seeds, 403 data tests, 2 unit tests. 487 pass, 10 warnings, 0 errors.
-The warnings are the known source data-quality items, reported with counts:
+The warnings are the known source data-quality items. Each test warns up to 1.5x its known count and fails the build above it (baselines in `metadata/pipeline.yml`):
 
-| Test | Rows |
-|---|---|
-| LIPS delivered before goods issue | 293 |
-| CUSTOMER_PAYMENT missing amount | 202 |
-| AFRU negative values | 168 |
-| VBRK due before billing | 168 |
-| LIKP invalid time | 135 |
-| PO lines with supplier S99 (not in the supplier master), all scenarios | 109 |
-| MSEG zero quantity | 92 |
-| RBKP duplicate invoice document | 37 |
-| RBKP exact duplicate rows (removed downstream) | 37 |
-| KNA1 duplicate customers | 3 |
+| Test | Rows | Fails above |
+|---|---|---|
+| LIPS delivered before goods issue | 293 | 440 |
+| CUSTOMER_PAYMENT missing amount | 202 | 303 |
+| AFRU negative values | 168 | 252 |
+| VBRK due before billing | 168 | 252 |
+| LIKP invalid time | 135 | 203 |
+| PO lines with supplier S99 (not in the supplier master), all scenarios | 109 | 164 |
+| MSEG zero quantity | 92 | 138 |
+| RBKP duplicate invoice document | 37 | 56 |
+| RBKP exact duplicate rows (removed downstream) | 37 | 56 |
+| KNA1 duplicate customers | 3 | 5 |
 
 ## 5. Controls now in place
 
@@ -164,8 +164,9 @@ The warnings are the known source data-quality items, reported with counts:
 | Grain (unique key) of every model | `unique_combination` / `unique` | every build |
 | Referential integrity facts -> dimensions | `relationships` | every build |
 | Business rules (OTIF, cost groups) | dbt unit tests | CI |
-| Data-quality flags (8 known issues) | `is_false` warnings | every build |
+| Data-quality flags (8 known issues) | `is_false` tests: warn up to 1.5x the known count, fail above | every build |
 | Column names and types of marts | enforced contracts | every build |
 | Layering, naming, docs, tests on every model | `scripts/check_project.py` | CI and before deploy |
 | Generated files current (staging, mart docs, lineage) | `--check` modes of the generators | CI |
 | RAW freshness (35 days) | `dbt source freshness` | prod deploy |
+| Same dbt engine in dev, CI and prod | pinned `requirements.txt`; compile fails on any other version | every run |

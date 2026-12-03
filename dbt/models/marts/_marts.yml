@@ -554,7 +554,10 @@ models:
           to: ref('dim_supplier')
           field: supplier_id
         config:
-          severity: warn
+          severity: error
+          warn_if: '>0'
+          error_if: '>164'
+        description: 'Supplier S99 is on 109 PO lines (all scenarios) but missing from the supplier master: warn up to 1.5x, fail above.'
   - name: sku_id
     data_type: varchar
     description: Material (SKU) id.

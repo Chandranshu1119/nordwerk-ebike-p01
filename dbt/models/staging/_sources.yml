@@ -146,6 +146,7 @@ sources:
           - name: negative_value
             expression: minutes < 0 or yield_qty < 0 or scrap_qty < 0
             description: minutes, yield or scrap quantity is negative
+            baseline: 168
     columns:
     - name: run_id
     - name: conf_id
@@ -328,6 +329,7 @@ sources:
           - name: missing_amount
             expression: amount_eur is null
             description: payment has no amount
+            baseline: 202
     columns:
     - name: run_id
     - name: payment_doc
@@ -719,6 +721,7 @@ sources:
           - name: duplicate_entity
             expression: row_number() over (partition by lower(trim(name)), city order by customer_id) > 1
             description: same customer name and city as an earlier customer_id
+            baseline: 3
     columns:
     - name: customer_id
     - name: name
@@ -809,6 +812,7 @@ sources:
           - name: invalid_time
             expression: created_time is not null and try_to_time(created_time) is null
             description: created_time is not a valid time of day
+            baseline: 135
     columns:
     - name: run_id
     - name: delivery
@@ -869,6 +873,7 @@ sources:
           - name: date_sequence
             expression: delivered_date < goods_issue_date
             description: delivered before goods issue
+            baseline: 293
     columns:
     - name: run_id
     - name: delivery
@@ -1155,6 +1160,7 @@ sources:
           - name: zero_quantity
             expression: qty_signed = 0
             description: material movement with zero quantity
+            baseline: 92
     columns:
     - name: run_id
     - name: mat_doc
@@ -1346,6 +1352,7 @@ sources:
       meta:
         pipeline:
           name: rbkp
+          exact_duplicate_baseline: 37
           description: Supplier invoice headers (SAP RBKP)
           domain: Procurement
           load:
@@ -1397,6 +1404,7 @@ sources:
           - name: duplicate_doc
             expression: row_number() over (partition by run_id, invoice_doc, _src_file order by _loaded_at) > 1
             description: invoice_doc repeated within the same run and file
+            baseline: 37
     columns:
     - name: run_id
     - name: invoice_doc
@@ -1739,6 +1747,7 @@ sources:
           - name: date_sequence
             expression: due_date < billing_date
             description: due date before billing date
+            baseline: 168
     columns:
     - name: run_id
     - name: billing_doc

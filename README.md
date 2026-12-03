@@ -42,7 +42,7 @@ What each model does:
 
 - **Types** every column from text: `stg_text` (trim, empty string to NULL), `stg_number(col, scale)` (`TRY_TO_NUMBER(.., 38, scale)`), `stg_date` (`TRY_TO_DATE`). Raw columns are lowercase quoted names (`"run_id"`); the macros quote them, outputs are plain snake_case. One rename: PLANNER_DECISION `trigger` (a Snowflake reserved word) becomes `decision_trigger`. Checked against the full extract: none of the 364 casts drops or rounds a value.
 - **Adds lineage and flags**: `_src_run_id` (scenario folder the row came from), `_row_hash`, `_is_exact_duplicate`, `_is_parent_copy`, plus `_dq_*` flags on 8 tables (negative quantities, missing amounts, invalid times, date sequence, zero quantities, duplicate customers and invoice docs). Rows are flagged, never dropped.
-- **Tests** (235): one unique key per model per scenario folder, not-null keys, `run_id` must exist in `stg_runs`, and every `_dq_*` / duplicate flag as a warning so `dbt build` reports the counts.
+- **Tests** (235): one unique key per model per scenario folder, not-null keys, `run_id` must exist in `stg_runs`, and every `_dq_*` / duplicate flag as a test with a threshold: a known issue warns up to 1.5x its baseline count (`baseline:` in `metadata/pipeline.yml`) and fails the build above it, so a regression cannot hide behind a familiar warning; a rule without a baseline only warns.
 
 **Scenarios and parent copies.** The data is a simulation: run `BASE` plus 8 branches (`B_BUF`, `B_CAP`, `B_EXP`, `B_FC`, `B_LT`, `B_SS`, `B_TERMS`, `CORR_01`) that fork from BASE on 2025-10-15. Each branch folder repeats BASE history from before the fork, still labelled `run_id = 'BASE'` (`_is_parent_copy = true`, about 43% of rows in transactional tables). Downstream models must either pick one scenario (`_src_run_id = '<RUN>'`, which gives its full timeline) or exclude `_is_parent_copy` when comparing runs; summing across folders counts BASE history up to 9 times.
 
@@ -97,7 +97,7 @@ Reading: stale planned lead times are the root cause of poor service (suppliers 
 
 Validation: the 9 headline KPIs for all 9 scenarios were recomputed independently from the raw extract (DuckDB) and match the mart exactly. Two reconciliation tests check that revenue and the monthly scorecard add up to the facts.
 
-Known data-quality items carried into the marts: supplier `S99` is on 36 PO lines but missing from the supplier master (warning test); one cost type per new lever must be mapped in `int_cost_postings` (an `Other` group fails the build).
+Known data-quality items carried into the marts: supplier `S99` is on 109 PO lines (all scenarios) but missing from the supplier master (warns up to 164, fails above); one cost type per new lever must be mapped in `int_cost_postings` (an `Other` group fails the build).
 
 ## Lineage, governance and quality
 
@@ -167,7 +167,9 @@ Workflows:
 2. GitHub: create the environment `production` and add secrets `SNOWFLAKE_ACCOUNT`, `SNOWFLAKE_USER` (`P01_DBT_SVC`) and `SNOWFLAKE_PRIVATE_KEY` (contents of the `.p8` file). Then set the repository variable `SNOWFLAKE_ENABLED` to `true`; until then the Snowflake jobs are skipped and only the offline checks run.
 3. Optional cleanup: `ops/snowflake/02_cleanup_legacy.sql` drops the schemas from earlier naming (`DBT_DEV_*`, `DBT_SHARMA_*`) and the legacy `STG` views.
 
-### Open items before the first real load
+### Ingestion status
+
+RAW holds a one-time load of the full extract (38 tables, 5.6M rows, loaded 2026-11-28); every build checks RAW = staging and prod checks its freshness. `load_raw` is the metadata-driven path for the next extract and has not loaded a real file yet:
 
 - The S3 stage `RAW.P01_RAW_PUBLIC_STG` exists but listing it returns 403 Access Denied, so `load_raw` cannot read files yet. Fix the stage credentials or storage integration first.
 - Check `desc stage RAW.P01_RAW_PUBLIC_STG`: the stage URL must point at the bucket root, so that file paths start with `raw/` like the existing `_SRC_FILE` values (`raw/run_id=BASE/AFKO.csv`). Staging reads the scenario and the master flag from that path.
@@ -176,12 +178,24 @@ Workflows:
 ### Local development
 
 ```bash
-pip install -r requirements.txt
+python -m venv .venv && .venv/bin/pip install -r requirements.txt   # dbt-core 1.12, as in CI and prod
+source .venv/bin/activate
 cp dbt/profiles.yml.example ~/.dbt/profiles.yml   # merge into your file (schema: DEV)
 cd dbt && dbt build                               # builds DEV_STAGING / DEV_INTERMEDIATE / DEV_MARTS
 ```
 
-Expected result: everything passes except warnings for the known data-quality flags listed above and supplier S99 (missing from the supplier master). Warnings report counts and do not fail the build.
+Expected result: everything passes except 10 warnings for the known data-quality issues (see `docs/data_validation.md`). Each warns up to 1.5x its known count and fails the build above that.
+
+## Design decisions
+
+| Decision | Why |
+|---|---|
+| One dbt engine everywhere: dbt-core 1.12 (`requirements.txt`) | Dev, CI and prod must run the same engine, or a build can pass locally and fail in prod. The project refuses to compile on any other version (dbt Fusion 2.x included). Upgrades go through a pull request. |
+| Changes reach `main` only through pull requests | Each PR builds and tests in its own `CI_PR_<n>_*` schemas; merging deploys prod. |
+| Full refresh, no incremental models or snapshots | 5.6M static rows build in under a minute on an X-Small warehouse. Incremental logic would add risk with no gain; revisit when RAW receives regular increments. |
+| No semantic layer | KPIs are defined once, in the scenario marts and the README; Power BI reads them directly. Revisit if several BI tools need the same metrics. |
+| Every RAW table is modelled through to a mart | Some marts (document flow, exchange rates) have no dashboard yet; they are kept so analysts can reach every source through the governed interface. |
+| Known data-quality issues warn, with a ceiling | The extract is fixed and the issues are documented; a jump above 1.5x the known count fails the build. |
 
 ## Data
 
