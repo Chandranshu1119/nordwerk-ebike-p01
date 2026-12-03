@@ -1,0 +1,44 @@
+version: 2
+sources:
+  - name: p01_raw
+    database: P01_NORDWERK
+    schema: RAW
+    tables:
+      - name: afko
+      - name: afru
+      - name: cost_posting
+      - name: credit_memo
+      - name: crhd
+      - name: customer_payment
+      - name: dim_date
+      - name: document_flow
+      - name: eban
+      - name: eina
+      - name: ekko
+      - name: ekpo
+      - name: equi
+      - name: exchange_rates
+      - name: kna1
+      - name: lfa1
+      - name: likp
+      - name: lips
+      - name: machine_downtime
+      - name: mara
+      - name: mard_snapshot
+      - name: mkpf
+      - name: mpop_forecast
+      - name: mseg
+      - name: planner_decision
+      - name: plan_params
+      - name: plpo
+      - name: price_conditions
+      - name: rbkp
+      - name: return
+      - name: runs
+      - name: stpo
+      - name: vbak
+      - name: vbap
+      - name: vbep
+      - name: vbrk
+      - name: vbrp
+      - name: vendor_payment

@@ -1,0 +1,13 @@
+name: nordwerk_p01
+version: "1.0.0"
+config-version: 2
+profile: nordwerk_p01
+model-paths: ["models"]
+macro-paths: ["macros"]
+target-path: "target"
+clean-targets: ["target", "dbt_packages"]
+models:
+  nordwerk_p01:
+    staging:
+      +materialized: view
+      +schema: stg

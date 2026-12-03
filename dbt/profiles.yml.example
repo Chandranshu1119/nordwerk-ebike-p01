@@ -1,0 +1,14 @@
+# Copy to ~/.dbt/profiles.yml (merge into your existing file). No secrets here: browser SSO login.
+nordwerk_p01:
+  target: dev
+  outputs:
+    dev:
+      type: snowflake
+      account: <ORG>-<ACCOUNT>        # e.g. the account shown in Snowsight (LH03793 locator is in your account URL)
+      user: <YOUR_USER>
+      authenticator: externalbrowser
+      role: CLAUDE_ROLE               # needs CREATE SCHEMA/VIEW on P01_NORDWERK, SELECT on RAW
+      warehouse: <YOUR_WAREHOUSE>
+      database: P01_NORDWERK
+      schema: DBT_DEV                 # models land in DBT_DEV_STG etc.; existing STG views stay untouched
+      threads: 4
