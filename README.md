@@ -16,7 +16,7 @@ S3 (raw files) -> Snowflake RAW -> dbt: staging -> intermediate -> marts -> Powe
 | Intermediate | `dbt/models/intermediate`, 25 views + 2 seeds (reference data) | Business logic for every RAW table; unit-tested rules |
 | Marts | `dbt/models/marts`, 27 tables with enforced contracts (521 typed, documented columns) | Built: `dbt build` 497 checks, 487 pass, 10 known warnings, 0 errors; 72/72 reconciliation checks; scenario KPIs match an independent recalculation |
 | Lineage and docs | [`docs/lineage.md`](docs/lineage.md), [`docs/data_dictionary.md`](docs/data_dictionary.md), [`docs/data_validation.md`](docs/data_validation.md) | Generated from the dbt manifest; checked in CI |
-| Environments | dev / ci / prod targets, GitHub Actions, `ops/snowflake` | Code ready; prod needs the one-time Snowflake setup below |
+| Environments | `DEV_*` (laptop), `CI_PR_<n>_*` (pull requests), `PROD_*` (GitHub Actions only), `ops/snowflake` | Live. Prod deployed by the service user on merge to `main`: 485 pass, 10 known warnings, 0 errors |
 | Dashboards | not started | Planned |
 
 ## Raw tables (38)
@@ -157,7 +157,7 @@ Workflows:
 - `.github/workflows/dbt_ci.yml` (pull request): metadata check and `dbt parse` with no credentials, then a full `dbt build` in the PR's own schemas, which are dropped afterwards.
 - `.github/workflows/dbt_deploy.yml` (merge to `main` or manual): optional `load_raw`, `dbt build --target prod`, `dbt docs generate`. It runs in the GitHub environment `production`, which can require an approval.
 
-### One-time setup
+### One-time setup (done 2026-12-03; repeat only for a new account)
 
 1. Snowflake (admin): create a key pair for the service user, put the public key into `ops/snowflake/01_environments.sql`, and run that script. It creates the roles, the `P01_TRANSFORM_WH` warehouse, the `OPS` and prod schemas, and the service user `P01_DBT_SVC`.
    ```bash
