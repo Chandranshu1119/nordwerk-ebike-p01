@@ -1,0 +1,19 @@
+# Deploy the order simulator as a Streamlit app in Snowflake:
+#   snow streamlit deploy --replace   (Snowflake CLI, from the repo root)
+definition_version: 2
+entities:
+  p01_order_simulator:
+    type: streamlit
+    identifier:
+      name: P01_ORDER_SIMULATOR
+      database: P01_NORDWERK
+      schema: APP
+    query_warehouse: P01_TRANSFORM_WH
+    main_file: app/streamlit_app.py
+    pages_dir: null
+    artifacts:
+      - app/streamlit_app.py
+      - simulator/__init__.py
+      - simulator/rules.py
+      - simulator/db.py
+      - simulator/service.py

@@ -17,6 +17,7 @@ S3 (raw files) -> Snowflake RAW -> dbt: staging -> intermediate -> marts -> Powe
 | Marts | `dbt/models/marts`, 27 tables with enforced contracts (521 typed, documented columns) | Built: `dbt build` 497 checks, 487 pass, 10 known warnings, 0 errors; 72/72 reconciliation checks; scenario KPIs match an independent recalculation |
 | Lineage and docs | [`docs/lineage.md`](docs/lineage.md), [`docs/data_dictionary.md`](docs/data_dictionary.md), [`docs/data_validation.md`](docs/data_validation.md) | Generated from the dbt manifest; checked in CI |
 | Environments | `DEV_*` (laptop), `CI_PR_<n>_*` (pull requests), `PROD_*` (GitHub Actions only), `ops/snowflake` | Live. Prod deployed by the service user on merge to `main`: 485 pass, 10 known warnings, 0 errors |
+| Order simulator | `ops/snowflake/03_app.sql`, `simulator/`, `app/` | SAP-style order-to-cash app (Streamlit) writing to schema `APP`; 34 tests. See [`docs/simulator.md`](docs/simulator.md) |
 | Dashboards | not started | Planned |
 
 ## Raw tables (38)
