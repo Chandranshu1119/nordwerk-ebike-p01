@@ -37,7 +37,7 @@ The simulation date starts one day after the last BASE snapshot (2026-11-01). Do
 | `simulator/db.py` | Adapters: Snowpark (Streamlit in Snowflake), Snowflake connector, DuckDB (tests) |
 | `app/streamlit_app.py` | The screens |
 | `app/snowsight_bundle.py` | Generated single-file version for pasting into Snowsight |
-| `tests/simulator/` | 32 tests: rules, transactions on DuckDB (same DDL as Snowflake), headless UI |
+| `tests/simulator/` | 34 tests: rules, transactions on DuckDB (same DDL as Snowflake), headless UI |
 
 ## Run it
 

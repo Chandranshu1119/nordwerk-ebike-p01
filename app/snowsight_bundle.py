@@ -430,17 +430,32 @@ def frame(rows) -> pd.DataFrame:
 
 def fail(e: Exception):
     st.error(str(e))
+
+def done(message: str):
+    st.session_state['flash'] = message
+    st.rerun()
 db = get_db()
 user = db.query('select current_user() as u')[0]['u']
 today = svc.sim_date(db)
 st.markdown(f'<div class="shell"><b>Nordwerk order simulator</b><span>Simulation date {today:%d.%m.%Y}</span><span>User {user}</span></div>', unsafe_allow_html=True)
+
+def _jump():
+    c = st.session_state.tcode_in.strip().upper()
+    if c in SCREENS:
+        st.session_state.screen = c
+
+def _menu_changed():
+    st.session_state.tcode_in = st.session_state.screen
+st.session_state.setdefault('screen', 'VA01')
+st.session_state.setdefault('tcode_in', st.session_state.screen)
 left, right = st.columns([1, 4])
 with left:
-    code = st.text_input('Transaction', value=st.session_state.get('tcode', 'VA01'), key='tcode_in', help='VA01, VA03, VL01N, MMBE, MIGO, LOG').strip().upper()
-    code = code if code in SCREENS else 'VA01'
-    choice = st.radio('Menu', list(SCREENS), index=list(SCREENS).index(code), format_func=lambda k: f'{k}  {SCREENS[k]}', label_visibility='collapsed')
+    st.text_input('Transaction', key='tcode_in', on_change=_jump, help='VA01, VA03, VL01N, MMBE, MIGO, LOG')
+    choice = st.radio('Menu', list(SCREENS), key='screen', on_change=_menu_changed, format_func=lambda k: f'{k}  {SCREENS[k]}', label_visibility='collapsed')
 with right:
     st.subheader(f'{choice}  {SCREENS[choice]}')
+    if 'flash' in st.session_state:
+        st.success(st.session_state.pop('flash'))
     if choice == 'VA01':
         customers, mats = (svc.customers(db), svc.materials(db))
         c1, c2, c3 = st.columns([3, 2, 2])
@@ -487,8 +502,7 @@ with right:
             if ci2.button('Cancel open quantity of this item'):
                 try:
                     svc.cancel_item(db, so, item, user)
-                    st.success(f'Item {item} cancelled.')
-                    st.rerun()
+                    done(f'Item {item} cancelled.')
                 except Exception as e:
                     fail(e)
     elif choice == 'VL01N':
@@ -500,8 +514,7 @@ with right:
                 so = st.selectbox('Open sales order', [o['sales_order'] for o in open_orders])
                 if st.button('Create delivery'):
                     try:
-                        st.success(f'Delivery {svc.create_delivery(db, so, user)} created.')
-                        st.rerun()
+                        done(f'Delivery {svc.create_delivery(db, so, user)} created.')
                     except Exception as e:
                         fail(e)
             else:
@@ -514,8 +527,7 @@ with right:
                 d = st.selectbox('Delivery', [x['delivery'] for x in dels])
                 if st.button('Post goods issue', type='primary'):
                     try:
-                        st.success(f'Goods issue posted, material document {svc.post_goods_issue(db, d, user)}.')
-                        st.rerun()
+                        done(f'Goods issue posted, material document {svc.post_goods_issue(db, d, user)}.')
                     except Exception as e:
                         fail(e)
             else:
@@ -533,13 +545,11 @@ with right:
         qty = st.number_input('Quantity received', min_value=1, value=10, step=1)
         if st.button('Post goods receipt', type='primary'):
             try:
-                st.success(f'Material document {svc.goods_receipt(db, sku, Decimal(qty), user)} posted (movement 101).')
-                st.rerun()
+                done(f'Material document {svc.goods_receipt(db, sku, Decimal(qty), user)} posted (movement 101).')
             except Exception as e:
                 fail(e)
     else:
         n = st.number_input('Days to advance', min_value=1, value=1, step=1)
         if st.button('Advance simulation date'):
-            st.success(f'Simulation date is now {svc.advance_day(db, user, int(n)):%d.%m.%Y}.')
-            st.rerun()
+            done(f'Simulation date is now {svc.advance_day(db, user, int(n)):%d.%m.%Y}.')
         st.dataframe(frame(svc.event_log(db, 200)), hide_index=True)

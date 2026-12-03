@@ -64,7 +64,7 @@ def test_every_screen_renders(app):
     assert not at.exception
     for code in ("VA01", "VA03", "VL01N", "MMBE", "MIGO", "LOG"):
         at.text_input(key="tcode_in").set_value(code).run()
-        at.radio[0].set_value(code).run()
+        assert at.radio[0].value == code                    # typing a code opens that screen
         assert not at.exception, (code, at.exception)
 
 
@@ -81,3 +81,18 @@ def test_stock_screen_lists_materials(app):
     at.radio[0].set_value("MMBE").run()
     assert not at.exception
     assert len(at.dataframe[0].value) == 3
+
+
+def test_menu_choice_updates_the_transaction_box(app):
+    at, _ = app
+    at.radio[0].set_value("MMBE").run()
+    assert at.text_input(key="tcode_in").value == "MMBE"
+
+
+def test_success_message_survives_the_rerun(app):
+    at, db = app
+    at.radio[0].set_value("MIGO").run()
+    at.button[0].click().run()                               # Post goods receipt (default material, qty 10)
+    assert not at.exception
+    assert any("posted (movement 101)" in s.value for s in at.success)
+    assert db.query("select count(*) as n from APP.GOODS_MOVEMENT")[0]["n"] == 1
