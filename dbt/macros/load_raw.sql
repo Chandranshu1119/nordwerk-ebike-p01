@@ -9,8 +9,11 @@
   - Scenario tables load every raw/run_id=<RUN>/<FILE>; master tables load raw/master/<FILE>.
   - Columns are loaded as text under their lowercase names, plus _SRC_FILE and _LOADED_AT,
     which is exactly what the staging layer expects.
-  - Idempotent: Snowflake's load history skips files already loaded into the table.
-  - Every COPY is logged to <database>.OPS.PIPELINE_LOAD_LOG.
+  - Idempotent at file level: files are copied into a temporary table first, and only
+    files whose path is not yet in the table's _SRC_FILE are inserted. This does not rely
+    on Snowflake's 64-day load history, and the existing RAW (not loaded by COPY) is safe.
+    A changed file with an already-loaded path is not reloaded; delete its rows first.
+  - Every table load is logged to <database>.OPS.PIPELINE_LOAD_LOG (created by ops/snowflake).
   Needs a role that can read the stage and insert into RAW (P01_LOADER, see ops/snowflake).
 #}
 {% macro load_raw(tables=none, dry_run=true, source_name='p01_raw') %}
@@ -27,7 +30,6 @@
     {%- set run_id = invocation_id -%}
 
     {%- if not dry_run -%}
-        {% do run_query("create schema if not exists " ~ first.database ~ ".OPS") %}
         {% do run_query("create table if not exists " ~ log_table ~ " (
             run_id varchar, table_name varchar, scope varchar, pattern varchar,
             files_loaded number, rows_loaded number, errors_seen number,
@@ -58,8 +60,10 @@ create table if not exists {{ target_table }} (
 )
             {%- endset -%}
 
+            {%- set tmp_table = node.database ~ '.' ~ node.schema ~ '."_LOAD_' ~ node.name | upper ~ '"' -%}
             {%- set copy -%}
-copy into {{ target_table }} ({% for c in cols %}"{{ c }}", {% endfor %}_SRC_FILE, _LOADED_AT)
+create or replace temporary table {{ tmp_table }} like {{ target_table }};
+copy into {{ tmp_table }} ({% for c in cols %}"{{ c }}", {% endfor %}_SRC_FILE, _LOADED_AT)
 from (
     select {% for c in cols %}${{ loop.index }}, {% endfor %}metadata$filename, current_timestamp()
     from @{{ load.stage }}
@@ -71,27 +75,37 @@ file_format = (
     field_optionally_enclosed_by = '{{ fmt.field_optionally_enclosed_by }}'
     empty_field_as_null = false
 )
+force = true
 on_error = abort_statement
+            {%- endset -%}
+            {%- set merge -%}
+insert into {{ target_table }}
+select * from {{ tmp_table }}
+where _SRC_FILE not in (select distinct _SRC_FILE from {{ target_table }} where _SRC_FILE is not null)
             {%- endset -%}
 
             {%- if dry_run -%}
-                {{ log("-- " ~ node.name ~ " (" ~ spec.load.scope ~ ")\n" ~ ddl ~ ";\n" ~ copy ~ ";\n", info=true) }}
+                {{ log("-- " ~ node.name ~ " (" ~ spec.load.scope ~ ")\n" ~ ddl ~ ";\n" ~ copy ~ ";\n" ~ merge ~ ";\n", info=true) }}
             {%- else -%}
                 {%- set started = modules.datetime.datetime.now().isoformat() -%}
                 {% do run_query(ddl) %}
-                {%- set result = run_query(copy) -%}
-                {%- set ns = namespace(files=0, rows=0, errors=0) -%}
+                {%- set statements = copy.split(';\n') -%}
+                {% do run_query(statements[0]) %}
+                {%- set result = run_query(statements[1]) -%}
+                {%- set ns = namespace(files=0, errors=0) -%}
                 {%- for row in result.rows -%}
                     {%- if 'rows_loaded' in result.column_names -%}
                         {%- set ns.files = ns.files + 1 -%}
-                        {%- set ns.rows = ns.rows + (row['rows_loaded'] or 0) -%}
                         {%- set ns.errors = ns.errors + (row['errors_seen'] or 0) -%}
                     {%- endif -%}
                 {%- endfor -%}
+                {%- set inserted = run_query(merge) -%}
+                {%- set rows = inserted.rows[0][0] if inserted.rows else 0 -%}
+                {% do run_query("drop table if exists " ~ tmp_table) %}
                 {% do run_query("insert into " ~ log_table ~ " select '" ~ run_id ~ "', '" ~ node.name ~ "', '"
-                    ~ spec.load.scope ~ "', '" ~ pattern ~ "', " ~ ns.files ~ ", " ~ ns.rows ~ ", " ~ ns.errors
+                    ~ spec.load.scope ~ "', '" ~ pattern ~ "', " ~ ns.files ~ ", " ~ rows ~ ", " ~ ns.errors
                     ~ ", 'LOADED', null, '" ~ started ~ "'::timestamp_ltz, current_timestamp()") %}
-                {{ log(node.name ~ ": " ~ ns.files ~ " new files, " ~ ns.rows ~ " rows", info=true) }}
+                {{ log(node.name ~ ": " ~ ns.files ~ " files read, " ~ rows ~ " new rows inserted", info=true) }}
             {%- endif -%}
 
         {%- endif -%}

@@ -118,7 +118,7 @@ What reads it:
 |---|---|
 | `scripts/generate_dbt_from_metadata.py` | Validates the metadata (types, scales, keys, reserved words), then writes `_sources.yml` (each table carries its metadata in `meta.pipeline`), the 38 one-line `stg_<table>.sql` models and `_stg_models.yml` (keys, `run_id`, flags and DQ-rule tests). `--check` fails CI if the files are out of date. |
 | `macros/stage_source.sql` | Builds each staging model at compile time from the metadata: cast per column type, rename, scenario lineage, row hash, duplicate and parent-copy flags, one `_dq_<rule>` flag per rule. |
-| `macros/load_raw.sql` | `dbt run-operation load_raw` writes `COPY INTO RAW.<TABLE>` from the S3 stage for every table (dry run by default; `--args '{dry_run: false}'` to load). Idempotent through Snowflake load history; every load is logged to `OPS.PIPELINE_LOAD_LOG`. |
+| `macros/load_raw.sql` | `dbt run-operation load_raw` writes `COPY INTO RAW.<TABLE>` from the S3 stage for every table (dry run by default; `--args '{dry_run: false}'` to load). Idempotent per file: files are copied into a temporary table and only paths not yet in `_SRC_FILE` are inserted, so re-runs never duplicate rows (this does not depend on Snowflake's 64-day load history). Every load is logged to `OPS.PIPELINE_LOAD_LOG`. |
 
 To add or change a table: edit the metadata, run `python scripts/generate_dbt_from_metadata.py`, commit both. The refactor was checked against the previous hand-written models: all 38 compile to the same SQL, and the 235 staging tests are the same.
 
@@ -147,6 +147,12 @@ Workflows:
    ```
 2. GitHub: create the environment `production` and add secrets `SNOWFLAKE_ACCOUNT`, `SNOWFLAKE_USER` (`P01_DBT_SVC`) and `SNOWFLAKE_PRIVATE_KEY` (contents of the `.p8` file). Then set the repository variable `SNOWFLAKE_ENABLED` to `true`; until then the Snowflake jobs are skipped and only the offline checks run.
 3. Optional cleanup: `ops/snowflake/02_cleanup_legacy.sql` drops the old `DBT_DEV_STG/INT/MARTS` schemas (and, once unused, the legacy `STG` views).
+
+### Open items before the first real load
+
+- The S3 stage `RAW.P01_RAW_PUBLIC_STG` exists but listing it returns 403 Access Denied, so `load_raw` cannot read files yet. Fix the stage credentials or storage integration first.
+- Check `desc stage RAW.P01_RAW_PUBLIC_STG`: the stage URL must point at the bucket root, so that file paths start with `raw/` like the existing `_SRC_FILE` values (`raw/run_id=BASE/AFKO.csv`). Staging reads the scenario and the master flag from that path.
+- Run `load_raw` as a dry run first, then for one table.
 
 ### Local development
 

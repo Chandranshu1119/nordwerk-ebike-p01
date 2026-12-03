@@ -8,9 +8,12 @@
         {{ exceptions.raise_compiler_error("drop_ci_schemas only runs on the ci target") }}
     {% endif %}
     {% set prefix = target.schema | upper %}
+    {% if not prefix.startswith('DBT_CI_') %}
+        {{ exceptions.raise_compiler_error("drop_ci_schemas: refusing to drop schemas for " ~ prefix) }}
+    {% endif %}
     {% set schemas = run_query(
         "select schema_name from " ~ target.database ~ ".information_schema.schemata "
-        ~ "where schema_name like '" ~ prefix ~ "%'") %}
+        ~ "where startswith(schema_name, '" ~ prefix ~ "_')") %}
     {% for row in schemas.rows %}
         {% do run_query("drop schema if exists " ~ target.database ~ "." ~ row[0] ~ " cascade") %}
         {{ log("dropped " ~ row[0], info=true) }}
