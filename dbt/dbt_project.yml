@@ -11,3 +11,13 @@ models:
     staging:
       +materialized: view
       +schema: stg
+    intermediate:
+      +materialized: view
+      +schema: int
+    marts:
+      +materialized: table
+      +schema: marts
+
+vars:
+  # Scenario the others are compared with.
+  baseline_scenario: BASE

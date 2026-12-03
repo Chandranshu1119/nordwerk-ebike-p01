@@ -1,0 +1,25 @@
+-- Production orders with shop-floor performance. Grain: scenario_id, prod_order.
+select
+    scenario_id,
+    prod_order,
+    sku_id,
+    status,
+    is_finished,
+    created_date,
+    release_date,
+    finish_date,
+    date_trunc('month', finish_date)::date     as finish_month,
+    planned_qty,
+    delivered_qty,
+    scrap_qty,
+    planned_lead_days,
+    release_wait_days,
+    component_wait_days,
+    throughput_days,
+    order_lead_days,
+    is_priority,
+    is_rush,
+    blocking_skus,
+    n_work_centers,
+    confirmed_minutes
+from {{ ref('int_production_orders') }}

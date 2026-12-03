@@ -1,0 +1,205 @@
+version: 2
+
+models:
+  # ---------------------------------------------------------------- dimensions
+  - name: dim_scenario
+    description: Simulation scenarios. BASE is the as-is company; each branch applies one change (lever) from its branch_date.
+    columns:
+      - name: scenario_id
+        tests: [unique, not_null]
+
+  - name: dim_date
+    description: Calendar with month and working-day flags.
+    columns:
+      - name: calendar_date
+        tests: [unique, not_null]
+
+  - name: dim_material
+    description: Materials (finished bikes and spare parts, assemblies, purchased components) with current list price.
+    columns:
+      - name: sku_id
+        tests: [unique, not_null]
+
+  - name: dim_customer
+    description: Dealers and customers. is_possible_duplicate marks the same name and city under a second customer_id.
+    columns:
+      - name: customer_id
+        tests: [unique, not_null]
+
+  - name: dim_supplier
+    description: Suppliers. Note supplier S99 is used on purchase orders but is missing from the supplier master.
+    columns:
+      - name: supplier_id
+        tests: [unique, not_null]
+
+  - name: dim_work_center
+    description: Work centers with base capacity per working day.
+    columns:
+      - name: work_center_id
+        tests: [unique, not_null]
+
+  # ---------------------------------------------------------------- facts (read intermediate only)
+  - name: fct_sales_order_lines
+    description: Sales order lines with service outcome (on time, in full, OTIF). See int_sales_order_lines.
+    tests:
+      - unique_combination:
+          arguments:
+            columns: [scenario_id, sales_order, item]
+    columns:
+      - name: scenario_id
+        tests:
+          - relationships:
+              arguments: {to: ref('dim_scenario'), field: scenario_id}
+      - name: customer_id
+        tests:
+          - relationships:
+              arguments: {to: ref('dim_customer'), field: customer_id}
+      - name: sku_id
+        tests:
+          - relationships:
+              arguments: {to: ref('dim_material'), field: sku_id}
+
+  - name: fct_delivery_items
+    description: Outbound delivery items against the promise date. delay_days is recomputed from the dates.
+    tests:
+      - unique_combination:
+          arguments:
+            columns: [scenario_id, delivery, item]
+    columns:
+      - name: delivered_date
+        tests: [not_null]
+      - name: customer_id
+        tests:
+          - relationships:
+              arguments: {to: ref('dim_customer'), field: customer_id}
+
+  - name: fct_purchase_order_lines
+    description: Purchase order lines with supplier delivery performance. See int_purchase_order_lines.
+    tests:
+      - unique_combination:
+          arguments:
+            columns: [scenario_id, po_id, item]
+    columns:
+      - name: supplier_id
+        tests:
+          - relationships:
+              arguments: {to: ref('dim_supplier'), field: supplier_id}
+              config:
+                severity: warn   # S99 is not in the supplier master (36 PO lines)
+      - name: sku_id
+        tests:
+          - relationships:
+              arguments: {to: ref('dim_material'), field: sku_id}
+
+  - name: fct_production_orders
+    description: Production orders with throughput, component wait and scrap. See int_production_orders.
+    tests:
+      - unique_combination:
+          arguments:
+            columns: [scenario_id, prod_order]
+    columns:
+      - name: sku_id
+        tests:
+          - relationships:
+              arguments: {to: ref('dim_material'), field: sku_id}
+
+  - name: fct_work_center_daily
+    description: Working-day capacity, downtime and load per work center.
+    tests:
+      - unique_combination:
+          arguments:
+            columns: [scenario_id, work_center_id, calendar_date]
+      - expression_is_true:
+          arguments:
+            expression: "available_minutes >= 0"
+          config:
+            severity: warn
+    columns:
+      - name: work_center_id
+        tests:
+          - relationships:
+              arguments: {to: ref('dim_work_center'), field: work_center_id}
+
+  - name: fct_inventory_daily
+    description: Daily stock position per material with stock-out flag.
+    tests:
+      - unique_combination:
+          arguments:
+            columns: [scenario_id, snapshot_date, sku_id]
+
+  - name: fct_billing_items
+    description: Billing items with revenue, standard cost of sales and gross margin.
+    tests:
+      - unique_combination:
+          arguments:
+            columns: [scenario_id, billing_doc, item]
+      - expression_is_true:
+          arguments:
+            expression: "revenue_eur >= 0"
+    columns:
+      - name: billing_date
+        tests: [not_null]
+      - name: customer_id
+        tests:
+          - relationships:
+              arguments: {to: ref('dim_customer'), field: customer_id}
+
+  - name: fct_customer_payments
+    description: Customer payments with days to pay and days beyond terms.
+    tests:
+      - unique_combination:
+          arguments:
+            columns: [scenario_id, payment_doc]
+    columns:
+      - name: billing_date
+        description: Invoice date; NULL would mean a payment without its invoice.
+        tests: [not_null]
+
+  - name: fct_cost_postings
+    description: >-
+      Operational cost postings. Single source for scenario costs; late-delivery
+      penalties equal the late-delivery credit memos, so do not add both.
+    tests:
+      - unique_combination:
+          arguments:
+            columns: [scenario_id, posting_id]
+    columns:
+      - name: cost_group
+        tests:
+          - accepted_values:
+              arguments:
+                values: ['Service recovery', 'Quality', 'Inventory holding', 'Capacity', 'Variances']
+
+  # ---------------------------------------------------------------- scenario marts
+  - name: mart_scenario_kpis_monthly
+    description: >-
+      Scenario scorecard per month. Measures are additive numerator/denominator
+      pairs; *_rate and avg_* columns are the monthly values. Service is counted in
+      the month a line was promised for, demand in the order month, revenue in the
+      billing month, costs in the posting month, supplier performance in the
+      confirmed delivery month.
+    tests:
+      - unique_combination:
+          arguments:
+            columns: [scenario_id, month_start]
+      - expression_is_true:
+          arguments:
+            expression: "otif_lines <= service_lines and on_time_lines <= service_lines and in_full_lines <= service_lines"
+
+  - name: mart_scenario_comparison
+    description: >-
+      One row per scenario over the comparison window (full months after the fork,
+      2025-11 to 2026-10), with every headline KPI and its change against BASE.
+      Start here to see which change helped.
+    tests:
+      - expression_is_true:
+          arguments:
+            expression: "window_months = 12"
+      - expression_is_true:
+          arguments:
+            expression: "otif_rate_vs_base = 0 and total_operational_cost_eur_vs_base = 0"
+          config:
+            where: "is_baseline"
+    columns:
+      - name: scenario_id
+        tests: [unique, not_null]

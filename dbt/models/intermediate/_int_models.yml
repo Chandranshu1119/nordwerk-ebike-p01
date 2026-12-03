@@ -1,0 +1,156 @@
+version: 2
+
+models:
+  - name: int_scenarios
+    description: >-
+      One row per simulation scenario (BASE plus the branches that fork from it on
+      their branch_date), with the data window. comparison_start_date is the fork
+      date, also used for BASE so every scenario is compared over the same months.
+    columns:
+      - name: scenario_id
+        tests: [unique, not_null]
+      - name: comparison_start_date
+        tests: [not_null]
+
+  - name: int_sales_order_lines
+    description: >-
+      Sales order line with schedule lines and deliveries rolled up, and customer
+      service measures. OTIF = everything delivered by the promise date. Measured
+      only for accepted lines promised inside the data window (is_service_measured).
+    tests:
+      - unique_combination:
+          arguments:
+            columns: [scenario_id, sales_order, item]
+      - expression_is_true:
+          arguments:
+            expression: "delivered_qty <= ordered_qty"
+      - expression_is_true:
+          arguments:
+            expression: "ordered_qty = confirmed_qty + lost_qty"
+          config:
+            where: "not is_rejected"
+            severity: warn
+      - expression_is_true:
+          arguments:
+            expression: "is_otif is not null"
+          config:
+            where: "is_service_measured"
+    columns:
+      - name: order_date
+        tests: [not_null]
+      - name: promise_date
+        tests: [not_null]
+      - name: customer_id
+        tests: [not_null]
+
+  - name: int_purchase_order_lines
+    description: >-
+      Purchase order line with header, info record, receipts, supplier invoices and
+      planner decisions. Supplier on time = first receipt on or before the
+      confirmed delivery date.
+    tests:
+      - unique_combination:
+          arguments:
+            columns: [scenario_id, po_id, item]
+    columns:
+      - name: po_date
+        tests: [not_null]
+      - name: supplier_id
+        tests: [not_null]
+
+  - name: int_production_orders
+    description: >-
+      Production order with operation confirmations rolled up. throughput_days is
+      release to finish (shop floor); release_wait_days is mostly waiting for
+      components. planned_lead_days is changed by the LT scenarios, so compare
+      scenarios on actual days, not on adherence to plan.
+    tests:
+      - unique_combination:
+          arguments:
+            columns: [scenario_id, prod_order]
+    columns:
+      - name: sku_id
+        tests: [not_null]
+
+  - name: int_work_center_daily
+    description: >-
+      Working-day capacity, downtime and confirmed load per work center. Capacity =
+      machines x minutes per machine-day x capacity factor (PLAN_PARAMS, by
+      scenario and validity date).
+    tests:
+      - unique_combination:
+          arguments:
+            columns: [scenario_id, work_center_id, calendar_date]
+    columns:
+      - name: capacity_factor
+        tests: [not_null]
+
+  - name: int_inventory_daily
+    description: >-
+      Daily stock per material. Stock-out = no stock on hand while customer orders
+      for the material are open.
+    tests:
+      - unique_combination:
+          arguments:
+            columns: [scenario_id, snapshot_date, sku_id]
+    columns:
+      - name: material_type
+        tests: [not_null]
+
+  - name: int_delivery_items
+    description: Delivery items with header (customer, express) and delay recomputed from the dates.
+    tests:
+      - unique_combination:
+          arguments:
+            columns: [scenario_id, delivery, item]
+
+  - name: int_billing_items
+    description: Billing items with header; cost of sales = billed qty x unit standard cost.
+    tests:
+      - unique_combination:
+          arguments:
+            columns: [scenario_id, billing_doc, item]
+
+  - name: int_customer_payments
+    description: Customer payments joined to their invoice for days to pay and days beyond terms.
+    tests:
+      - unique_combination:
+          arguments:
+            columns: [scenario_id, payment_doc]
+
+  - name: int_cost_postings
+    description: Cost postings per scenario, grouped into service recovery, quality, inventory holding and variances.
+    tests:
+      - unique_combination:
+          arguments:
+            columns: [scenario_id, posting_id]
+
+  - name: int_calendar
+    description: Calendar with month start and working-day flag.
+    columns:
+      - name: calendar_date
+        tests: [unique, not_null]
+
+  - name: int_materials
+    description: Material master with readable type names and the latest list price.
+    columns:
+      - name: sku_id
+        tests: [unique, not_null]
+
+  - name: int_customers
+    description: Customer master (regions upper-cased in staging), with possible-duplicate flag.
+    columns:
+      - name: customer_id
+        tests: [unique, not_null]
+
+  - name: int_suppliers
+    description: Supplier master.
+    columns:
+      - name: supplier_id
+        tests: [unique, not_null]
+
+  - name: int_work_centers
+    description: Work centers with registered machines and base daily capacity.
+    columns:
+      - name: work_center_id
+        tests: [unique, not_null]

@@ -5,7 +5,7 @@ End-to-end analytics project on a synthetic, SAP-style operational dataset for a
 ## Architecture
 
 ```
-S3 (raw files) -> Snowflake P01_NORDWERK.RAW -> STG -> intermediate -> marts (dbt) -> Power BI
+S3 (raw files) -> Snowflake RAW -> dbt: staging -> intermediate -> marts -> Power BI
 ```
 
 | Layer | Where | Status |
@@ -13,7 +13,8 @@ S3 (raw files) -> Snowflake P01_NORDWERK.RAW -> STG -> intermediate -> marts (db
 | Raw | `P01_NORDWERK.RAW`, 38 base tables, 5,636,956 rows | Loaded |
 | Staging (legacy) | `P01_NORDWERK.STG`, 38 hand-made views | Present; replaced by dbt staging |
 | dbt staging | `dbt/models/staging`, 38 typed models + 235 tests | Built in `DBT_DEV_STG`; `dbt build`: 264 pass, 9 warn (the known data-quality flags), 0 errors; output identical to STG (38/38 models, 5,636,956 rows, row-hash match) |
-| Intermediate and marts | not started | Planned |
+| Intermediate | `dbt/models/intermediate`, 15 views in `DBT_DEV_INT` | Built; tests pass |
+| Marts | `dbt/models/marts`, 17 tables in `DBT_DEV_MARTS` | Built; tests pass (1 known warning); scenario KPIs match an independent recalculation |
 | Dashboards | not started | Planned |
 
 ## Raw tables (38)
@@ -45,12 +46,59 @@ What each model does:
 
 Known data-quality counts in the current extract: LIPS delivered before goods issue 293, CUSTOMER_PAYMENT missing amount 202, AFRU negative values 168, VBRK due before billing 168, LIKP invalid time 135, MSEG zero quantity 92, RBKP exact duplicates 37, KNA1 duplicate customers 3 (KNA1 regions are also upper-cased).
 
+## Intermediate layer and marts (dbt)
+
+Strict layering: staging reads RAW, intermediate reads staging only, marts read intermediate only (scenario KPI marts also read other marts).
+
+| Layer | Schema | Models |
+|---|---|---|
+| Intermediate (views) | `DBT_DEV_INT` | `int_scenarios`, `int_sales_order_lines`, `int_delivery_items`, `int_billing_items`, `int_customer_payments`, `int_purchase_order_lines`, `int_production_orders`, `int_work_center_daily`, `int_inventory_daily`, `int_cost_postings`, `int_calendar`, `int_materials`, `int_customers`, `int_suppliers`, `int_work_centers` |
+| Marts: dimensions | `DBT_DEV_MARTS` | `dim_scenario`, `dim_date`, `dim_material`, `dim_customer`, `dim_supplier`, `dim_work_center` |
+| Marts: facts | `DBT_DEV_MARTS` | `fct_sales_order_lines`, `fct_delivery_items`, `fct_purchase_order_lines`, `fct_production_orders`, `fct_work_center_daily`, `fct_inventory_daily`, `fct_billing_items`, `fct_customer_payments`, `fct_cost_postings` |
+| Marts: scenario KPIs | `DBT_DEV_MARTS` | `mart_scenario_kpis_monthly` (scenario x month), `mart_scenario_comparison` (scenario vs BASE) |
+
+**Scenario rule.** `scenario_id` is the run folder. Each folder holds a complete timeline (BASE history up to the 2025-10-15 fork, then the scenario's own rows), so within one scenario nothing is double counted. Every fact carries `scenario_id`; never sum across scenarios.
+
+**Business definitions**
+
+| KPI | Definition |
+|---|---|
+| OTIF | Accepted order line, promised inside the data window, fully delivered on or before the promise date. Counted in the promise month. |
+| Supplier on time | PO line whose first goods receipt is on or before the confirmed delivery date. Counted in the confirmed delivery month. |
+| Finished-goods stock-out rate | Share of finished-good SKU-days with no stock on hand while customer orders are open. |
+| Gross margin | Billed revenue minus billed quantity x standard cost. |
+| Operational cost | All cost postings: penalties, rush/expedite freight, rush premium, scrap, holding, extra shifts, price/FX/inventory variances. Penalties equal the late-delivery credit memos, so they are not added twice. |
+| Capacity utilization | Confirmed operation minutes / (machines x minutes per day x capacity factor - downtime), working days only. |
+| Throughput days | Production order release to finish. Plan adherence is not compared, because the LT scenarios change the planned lead time itself. |
+
+`mart_scenario_kpis_monthly` stores additive numerators and denominators, so rates can be re-aggregated over any period. `mart_scenario_comparison` covers the 12 full months after the fork (2025-11 to 2026-10).
+
+**Results (comparison window, 2025-11 to 2026-10)**
+
+| Scenario | Change | OTIF | FG stock-out | Avg stock (EUR M) | Penalties (EUR k) | Margin after operational cost vs BASE (EUR k) |
+|---|---|---|---|---|---|---|
+| CORR_01 | P90 lead times + safety days + buffer + seasonal forecast | 95.0% | 1.1% | 14.2 | 9 | -291 |
+| B_LT | lead times set to observed P90 | 86.7% | 11.4% | 13.4 | 132 | -767 |
+| B_FC | seasonal forecast | 67.1% | 23.6% | 7.2 | 744 | +1,200 |
+| B_CAP | third partial shift | 64.9% | 24.8% | 7.2 | 803 | +475 |
+| B_SS | more safety days | 63.0% | 27.9% | 8.2 | 790 | +88 |
+| BASE | as-is | 61.8% | 29.2% | 8.0 | 784 | 0 |
+| B_TERMS | dealer terms capped at 45 days | 61.8% | 29.2% | 8.0 | 784 | 0 (cash: 44.4 vs 45.8 days to pay) |
+| B_BUF | +3 days promise buffer | 61.7% | 29.2% | 8.0 | 783 | 0 |
+| B_EXP | air freight pre-approved | 61.6% | 29.3% | 7.6 | 852 | +208 |
+
+Reading: stale planned lead times are the root cause of poor service (suppliers deliver on time only about 33% of the time). Fixing lead times (B_LT, CORR_01) lifts OTIF to 87-95% but roughly doubles stock, and the holding cost outweighs the extra margin in the first year. The seasonal forecast (B_FC) is the best single lever on profit. The promise buffer and pre-approved air freight change almost nothing.
+
+Validation: the 9 headline KPIs for all 9 scenarios were recomputed independently from the raw extract (DuckDB) and match the mart exactly. Two reconciliation tests check that revenue and the monthly scorecard add up to the facts.
+
+Known data-quality items carried into the marts: supplier `S99` is on 36 PO lines but missing from the supplier master (warning test); one cost type per new lever must be mapped in `int_cost_postings` (an `Other` group fails the build).
+
 ## Run the dbt project
 
 ```bash
 pip install dbt-snowflake
 cp dbt/profiles.yml.example ~/.dbt/profiles.yml   # merge into your existing file
-cd dbt && dbt build --select staging
+cd dbt && dbt build                      # or layer by layer: --select staging, intermediate, marts
 ```
 
 The role in the profile needs SELECT on RAW and CREATE SCHEMA on the database (granted to `CLAUDE_ROLE`):
@@ -59,7 +107,7 @@ The role in the profile needs SELECT on RAW and CREATE SCHEMA on the database (g
 grant create schema on database P01_NORDWERK to role CLAUDE_ROLE;
 ```
 
-Expected result: 273 nodes, 264 pass and 9 warnings. The warnings are the data-quality flags listed above (8 `_dq_*` flags plus RBKP exact duplicates); they report counts and do not fail the build.
+Expected result: staging 264 pass and 9 warnings (the data-quality flags listed above); intermediate all pass; marts 60 pass and 1 warning (supplier S99). Warnings report counts and do not fail the build.
 
 ## Data
 
